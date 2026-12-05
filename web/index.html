@@ -12,9 +12,9 @@
         <h1>How many flights does this engine have left?</h1>
         <p>
           A small neural network reads the last 30 flights of a turbofan engine's sensor log and
-          predicts how many more it will fly before it fails, with a range that should hold the
-          true answer 9 times in 10. Pick an engine and drag through its life. The model runs here,
-          in your browser.
+          predicts how many more it will fly before it fails, with a range around that guess. Pick
+          an engine and drag through its life to see how close it gets. The model runs here, in
+          your browser.
         </p>
       </header>
 
@@ -40,7 +40,7 @@
         <div class="chart-head">
           <h2>Prediction over the engine's life</h2>
           <ul class="legend">
-            <li><span class="swatch pred"></span>Predicted, with 90% range</li>
+            <li><span class="swatch pred"></span>Predicted, with range</li>
             <li><span class="swatch truth"></span>True cycles left</li>
           </ul>
         </div>
@@ -53,6 +53,7 @@
           </label>
           <output id="cycle-text" for="cycle">Cycle 1</output>
         </div>
+        <p class="note" id="held"></p>
       </section>
 
       <section class="sensors" aria-label="Sensors">
@@ -73,6 +74,14 @@
           is a one-dimensional convolutional network trained in PyTorch, exported to ONNX and run
           here with ONNX Runtime Web. The range comes from conformal prediction on 15 engines the
           network never trained on.
+        </p>
+        <p>
+          The range aims to hold the truth 9 times in 10, and that was measured at the last recorded
+          cycle of each of NASA's 100 test engines. It is not a promise for every cycle shown here.
+          These five engines have the longest records, so they are among the longest-lived: early
+          on, their true remaining life is far above anything the network learned to predict, and
+          the range misses. The count under the chart shows how often it held for the engine you
+          are looking at.
         </p>
         <p id="scores"></p>
         <p>

@@ -51,3 +51,11 @@ it("works out the true cycles left from the answer at the end", () => {
   expect(trueRulAt(engine, 5)).toBe(20);
   expect(trueRulAt(engine, 1)).toBe(24);
 });
+
+it("compares at float32 precision, like the Python service", () => {
+  // Same answers as engine_rul.drift.out_of_range_share on float32 input:
+  // values on the limits count as inside, the next float32 step out does not.
+  expect(outOfRangeShare([[1.1], [-0.1], [1.0999]])).toBe(0);
+  expect(outOfRangeShare([[1.1000001]])).toBe(1);
+  expect(outOfRangeShare([[-0.1000001]])).toBe(1);
+});

@@ -37,13 +37,18 @@ export function scaleRows(rows: number[][], bundle: Bundle): number[][] {
   return rows.map((r) => r.map((v, j) => (v - min[j]) / span[j]));
 }
 
-/** Share of scaled readings outside [-margin, 1 + margin]. */
+/** Share of scaled readings outside [-margin, 1 + margin], compared at float32
+ *  precision like the Python service: it checks after its float32 cast, and
+ *  NumPy 2 rounds the limits to float32 as well. */
 export function outOfRangeShare(scaled: number[][], margin = RANGE_MARGIN): number {
+  const lo = Math.fround(-margin);
+  const hi = Math.fround(1 + margin);
   let out = 0;
   let n = 0;
-  for (const r of scaled) for (const v of r) {
+  for (const r of scaled) for (const raw of r) {
+    const v = Math.fround(raw);
     n++;
-    if (v < -margin || v > 1 + margin) out++;
+    if (v < lo || v > hi) out++;
   }
   return out / n;
 }
@@ -63,7 +68,7 @@ export function allWindows(engine: Engine, bundle: Bundle): { batch: Float32Arra
   return { batch, shares };
 }
 
-/** The 90% range for a prediction, using the band it falls in. */
+/** The range (90% target) for a prediction, using the band it falls in. */
 export function interval(pred: number, cal: Bundle["calibrator"]): [number, number] {
   // Same as numpy searchsorted(edges, pred, side="right"): edges at or below pred.
   const band = cal.edges.filter((e) => e <= pred).length;

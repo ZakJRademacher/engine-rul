@@ -31,8 +31,8 @@ async function main() {
   ($("repo-link") as HTMLAnchorElement).href = REPO_URL;
   $("scores").textContent =
     `This exported network's error on NASA's 100 FD001 test engines is ${bundle.test.test_rmse} ` +
-    `cycles (root mean squared), and its 90% range held the true answer for ` +
-    `${bundle.test.covered} of ${bundle.test.n_test} engines.`;
+    `cycles (root mean squared). At each test engine's last recorded cycle, its range held the ` +
+    `true answer for ${bundle.test.covered} of ${bundle.test.n_test} engines.`;
 
   const cache = new Map<string, Promise<View>>();
   const viewFor = (engine: Engine) => {
@@ -63,7 +63,11 @@ async function main() {
     $("pred").textContent = round(series.pred[k]);
     $("readout-label").textContent = `Predicted cycles left at cycle ${cycle}`;
     $("range").textContent =
-      `90% range ${round(series.lo[k])} to ${round(series.hi[k])}. Actually ${round(series.truth[k])} left.`;
+      `Range ${round(series.lo[k])} to ${round(series.hi[k])}. Actually ${round(series.truth[k])} left.`;
+    let held = 0;
+    for (let i = 0; i <= k; i++) if (series.lo[i] <= series.truth[i] && series.truth[i] <= series.hi[i]) held++;
+    $("held").textContent =
+      `For this engine, the range held the true answer at ${held} of the ${t} cycles shown so far.`;
 
     const status = $("status");
     const warned = shares[k] > RANGE_LIMIT;
@@ -97,7 +101,7 @@ async function main() {
       .filter(({ k }) => k % 10 === 9 || k === view.engine.cycles.length - 1)
       .map(({ c, k }) => `<tr><td>${c}</td><td>${round(view.series.pred[k])}</td>` +
         `<td>${round(view.series.lo[k])}–${round(view.series.hi[k])}</td><td>${round(view.series.truth[k])}</td></tr>`);
-    $("table").innerHTML = `<table><thead><tr><th>Cycle</th><th>Predicted</th><th>90% range</th>` +
+    $("table").innerHTML = `<table><thead><tr><th>Cycle</th><th>Predicted</th><th>Range</th>` +
       `<th>True</th></tr></thead><tbody>${rows.join("")}</tbody></table>`;
   };
 
