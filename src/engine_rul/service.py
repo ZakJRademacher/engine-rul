@@ -13,18 +13,22 @@ from pathlib import Path
 
 import numpy as np
 import onnxruntime as ort
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
 from engine_rul.drift import RANGE_LIMIT, out_of_range_share
 from engine_rul.uncertainty import BinnedConformal
 
 DEFAULT_ARTIFACTS = Path(__file__).resolve().parents[2] / "artifacts"
+# 1,000 cycles of all 21 sensors is about 350 KB of JSON; only the last 30 are used.
+MAX_CYCLES = 1_000
+MAX_BODY_BYTES = 1_000_000
 
 
 class PredictRequest(BaseModel):
     cycles: list[dict[str, float]] = Field(
-        min_length=1, max_length=10_000,
+        min_length=1, max_length=MAX_CYCLES,
         description="One object per flight cycle, oldest first, mapping sensor name "
                     "(e.g. 'sensor_2') to its reading. Extra fields are ignored.",
     )
@@ -70,6 +74,8 @@ class Predictor:
         if padded:   # repeat the earliest reading, as in training
             rows = np.concatenate([np.repeat(rows[:1], self.window - len(rows), 0), rows])
         scaled = ((rows - self.min) / self.span).astype(np.float32)
+        if not np.isfinite(scaled).all():   # e.g. 1e300: finite in float64, not in float32
+            raise ValueError("readings must be finite numbers within float32 range once scaled")
         return scaled, min(len(cycles), self.window), padded
 
     def predict(self, cycles: list[dict[str, float]]) -> PredictResponse:
@@ -77,7 +83,10 @@ class Predictor:
         share = out_of_range_share(window)
         warning = (f"{share:.0%} of readings are outside the range this model was trained on; "
                    "the prediction is unreliable" if share > RANGE_LIMIT else None)
-        rul = float(np.clip(self.session.run(["rul"], {"window": window[None]})[0][0], 0, None))
+        raw = float(self.session.run(["rul"], {"window": window[None]})[0][0])
+        if not np.isfinite(raw):
+            raise ValueError("the model gave no finite answer for these readings")
+        rul = max(raw, 0.0)
         low, high = self.calibrator.interval(np.array([rul]))
         return PredictResponse(rul=round(rul, 2), low=round(float(low[0]), 2),
                                high=round(float(high[0]), 2),
@@ -91,6 +100,20 @@ def create_app(artifacts: Path | None = None) -> FastAPI:
     predictor = Predictor(artifacts)
     app = FastAPI(title="Engine remaining useful life",
                   description="Cycles left before failure for a turbofan engine, with a range.")
+
+    @app.middleware("http")
+    async def limit_body(request: Request, call_next):
+        # Refuse big bodies from the header, before anything is read or parsed.
+        # The server reads exactly Content-Length bytes, so the header is binding;
+        # a chunked body has no length to check, so it is refused too.
+        if request.method == "POST":
+            size = request.headers.get("content-length")
+            if size is None:
+                return JSONResponse({"detail": "Content-Length is required"}, status_code=411)
+            if not size.isdigit() or int(size) > MAX_BODY_BYTES:
+                return JSONResponse({"detail": f"body over {MAX_BODY_BYTES} bytes"},
+                                    status_code=413)
+        return await call_next(request)
 
     @app.get("/health")
     def health() -> dict:

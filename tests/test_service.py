@@ -86,3 +86,30 @@ def test_unfamiliar_flight_conditions_get_a_warning(client):
     body = client.post("/predict", json={"cycles": subset_cycles("FD002", 1)}).json()
     assert body["warning"] is not None
     assert "unreliable" in body["warning"]
+
+
+def plain_cycle(value: float | None = None) -> dict[str, float]:
+    """One cycle with every sensor at its training minimum (or at `value`)."""
+    mins = BUNDLE["scaler"]["min"]
+    return {f: (m if value is None else value) for f, m in zip(BUNDLE["features"], mins)}
+
+
+def test_oversized_body_is_refused_before_parsing(client):
+    from engine_rul.service import MAX_BODY_BYTES
+    resp = client.post("/predict", content=b" " * (MAX_BODY_BYTES + 1),
+                       headers={"content-type": "application/json"})
+    assert resp.status_code == 413
+
+
+def test_body_without_a_length_is_refused(client):
+    body = json.dumps({"cycles": [plain_cycle()]}).encode()
+    resp = client.post("/predict", content=iter([body]),       # sent chunked, no Content-Length
+                       headers={"content-type": "application/json"})
+    assert resp.status_code == 411
+
+
+def test_reading_too_large_for_float32_is_rejected_not_crashed(client):
+    # 1e300 is a finite float64, but scaled and cast to float32 it becomes infinity.
+    resp = client.post("/predict", json={"cycles": [plain_cycle(1e300)]})
+    assert resp.status_code == 422
+    assert "finite" in resp.json()["detail"]
