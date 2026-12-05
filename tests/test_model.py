@@ -72,3 +72,11 @@ def test_training_runs_with_a_learning_rate_schedule():
     model, history = fit(X[:100], y[:100], X[100:], y[100:], cfg,
                          on_epoch=lambda e, loss, v: seen.append(v))
     assert len(seen) == len(history["val_rmse"])  # runs end to end with a schedule
+
+
+def test_hybrid_summary_matches_the_tree_features():
+    from engine_rul.baseline import window_features
+    from engine_rul.model import window_summary
+    X = np.random.default_rng(0).random((5, 30, 14), dtype=np.float32)
+    np.testing.assert_allclose(window_summary(torch.from_numpy(X)).numpy(),
+                               window_features(X), rtol=1e-5, atol=1e-6)

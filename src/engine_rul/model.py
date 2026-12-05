@@ -48,7 +48,44 @@ class LSTM(nn.Module):
         return self.head(out[:, -1, :]).squeeze(-1)   # state after the last cycle
 
 
-MODELS = {"cnn": CNN, "lstm": LSTM}
+def window_summary(x: torch.Tensor) -> torch.Tensor:
+    """(batch, window, features) -> (batch, 3 * features): last values, means, slopes.
+
+    The same three numbers per sensor the tree baseline uses, computed inside
+    the network so the exported model still takes only the raw window.
+    """
+    t = torch.arange(x.shape[1], dtype=x.dtype, device=x.device)
+    t = t - t.mean()
+    centred = x - x.mean(dim=1, keepdim=True)
+    slope = torch.einsum("t,btf->bf", t, centred) / (t @ t)
+    return torch.cat([x[:, -1, :], x.mean(dim=1), slope], dim=1)
+
+
+class HybridCNN(nn.Module):
+    """A CNN branch on the raw window plus the hand-made summary features.
+
+    If the CNN alone can't rediscover "slope over 30 cycles" from the data,
+    this hands it over directly, and the conv branch only has to add what
+    the summaries miss.
+    """
+
+    def __init__(self, n_features: int, window: int, channels: int = 32, hidden: int = 64,
+                 dropout: float = 0.2):
+        super().__init__()
+        self.conv = CNN(n_features, window, channels, hidden, dropout).conv
+        self.conv_out = nn.Sequential(nn.Flatten(), nn.Linear(channels * window, hidden),
+                                      nn.ReLU())
+        self.summary_out = nn.Sequential(nn.Linear(3 * n_features, hidden), nn.ReLU())
+        self.head = nn.Sequential(nn.Dropout(dropout), nn.Linear(2 * hidden, hidden), nn.ReLU(),
+                                  nn.Linear(hidden, 1))
+
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
+        learned = self.conv_out(self.conv(x.transpose(1, 2)))
+        summary = self.summary_out(window_summary(x))
+        return self.head(torch.cat([learned, summary], dim=1)).squeeze(-1)
+
+
+MODELS = {"cnn": CNN, "lstm": LSTM, "hybrid": HybridCNN}
 
 
 def build_model(name: str, n_features: int, window: int) -> nn.Module:
