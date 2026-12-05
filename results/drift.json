@@ -1,0 +1,107 @@
+{
+  "reference": "FD001 seed-0 training engines",
+  "rules": {
+    "psi_moderate": 0.1,
+    "psi_major": 0.25,
+    "range_margin": 0.1,
+    "range_limit": 0.1
+  },
+  "subsets": {
+    "FD001": {
+      "fleet_status": "major",
+      "max_psi": 0.3492,
+      "worst_sensor": "sensor_4",
+      "engines": 100,
+      "engines_warned": 0,
+      "model_rmse": 15.2,
+      "psi": {
+        "sensor_2": 0.2519,
+        "sensor_3": 0.2228,
+        "sensor_4": 0.3492,
+        "sensor_7": 0.2939,
+        "sensor_8": 0.1621,
+        "sensor_9": 0.1908,
+        "sensor_11": 0.3471,
+        "sensor_12": 0.3043,
+        "sensor_13": 0.1694,
+        "sensor_14": 0.146,
+        "sensor_15": 0.294,
+        "sensor_17": 0.2307,
+        "sensor_20": 0.2723,
+        "sensor_21": 0.2792
+      }
+    },
+    "FD002": {
+      "fleet_status": "major",
+      "max_psi": 4.656,
+      "worst_sensor": "sensor_17",
+      "engines": 259,
+      "engines_warned": 259,
+      "model_rmse": 2962.96,
+      "psi": {
+        "sensor_2": 3.2561,
+        "sensor_3": 3.2294,
+        "sensor_4": 3.2664,
+        "sensor_7": 3.0291,
+        "sensor_8": 3.4999,
+        "sensor_9": 3.2519,
+        "sensor_11": 3.2976,
+        "sensor_12": 3.0104,
+        "sensor_13": 0.5835,
+        "sensor_14": 2.4254,
+        "sensor_15": 2.9969,
+        "sensor_17": 4.656,
+        "sensor_20": 3.0064,
+        "sensor_21": 2.9996
+      }
+    },
+    "FD003": {
+      "fleet_status": "major",
+      "max_psi": 1.3549,
+      "worst_sensor": "sensor_15",
+      "engines": 100,
+      "engines_warned": 25,
+      "model_rmse": 72.13,
+      "psi": {
+        "sensor_2": 0.8252,
+        "sensor_3": 0.692,
+        "sensor_4": 1.0874,
+        "sensor_7": 0.5746,
+        "sensor_8": 0.635,
+        "sensor_9": 0.2964,
+        "sensor_11": 1.0817,
+        "sensor_12": 0.5692,
+        "sensor_13": 0.6228,
+        "sensor_14": 0.1494,
+        "sensor_15": 1.3549,
+        "sensor_17": 0.7906,
+        "sensor_20": 1.0154,
+        "sensor_21": 1.0344
+      }
+    },
+    "FD004": {
+      "fleet_status": "major",
+      "max_psi": 5.1258,
+      "worst_sensor": "sensor_17",
+      "engines": 248,
+      "engines_warned": 248,
+      "model_rmse": 3112.17,
+      "psi": {
+        "sensor_2": 3.8227,
+        "sensor_3": 3.7113,
+        "sensor_4": 3.9598,
+        "sensor_7": 3.4508,
+        "sensor_8": 3.9567,
+        "sensor_9": 3.3443,
+        "sensor_11": 3.9797,
+        "sensor_12": 3.4662,
+        "sensor_13": 0.8349,
+        "sensor_14": 2.3986,
+        "sensor_15": 3.4712,
+        "sensor_17": 5.1258,
+        "sensor_20": 3.37,
+        "sensor_21": 3.3696
+      }
+    }
+  }
+}

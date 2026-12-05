@@ -16,6 +16,7 @@ import onnxruntime as ort
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, Field
 
+from engine_rul.drift import RANGE_LIMIT, out_of_range_share
 from engine_rul.uncertainty import BinnedConformal
 
 DEFAULT_ARTIFACTS = Path(__file__).resolve().parents[2] / "artifacts"
@@ -37,6 +38,10 @@ class PredictResponse(BaseModel):
     cycles_used: int
     padded: bool = Field(description="True if fewer cycles than the window were sent")
     model_version: str
+    out_of_range_share: float = Field(
+        description="Share of scaled readings outside the training range (plus 10% margin)")
+    warning: str | None = Field(
+        default=None, description="Set when the readings look unlike the training data")
 
 
 class Predictor:
@@ -69,12 +74,16 @@ class Predictor:
 
     def predict(self, cycles: list[dict[str, float]]) -> PredictResponse:
         window, used, padded = self.window_from(cycles)
+        share = out_of_range_share(window)
+        warning = (f"{share:.0%} of readings are outside the range this model was trained on; "
+                   "the prediction is unreliable" if share > RANGE_LIMIT else None)
         rul = float(np.clip(self.session.run(["rul"], {"window": window[None]})[0][0], 0, None))
         low, high = self.calibrator.interval(np.array([rul]))
         return PredictResponse(rul=round(rul, 2), low=round(float(low[0]), 2),
                                high=round(float(high[0]), 2),
                                range_target=1 - self.calibrator.alpha, cycles_used=used,
-                               padded=padded, model_version=self.version)
+                               padded=padded, model_version=self.version,
+                               out_of_range_share=round(share, 3), warning=warning)
 
 
 def create_app(artifacts: Path | None = None) -> FastAPI:

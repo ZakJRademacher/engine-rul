@@ -65,3 +65,24 @@ def test_empty_request_is_rejected(client):
 def test_non_numbers_are_rejected(client):
     resp = client.post("/predict", json={"cycles": [{"sensor_2": "hot"}]})
     assert resp.status_code == 422
+
+
+def subset_cycles(subset: str, unit: int) -> list[dict]:
+    from engine_rul.data import load_subset
+    _, test_df, _ = load_subset(subset, ROOT / "data" / "raw")
+    rows = test_df[test_df["unit"] == unit].sort_values("cycle")
+    return rows[[c for c in rows.columns if c.startswith("sensor_")]].to_dict(orient="records")
+
+
+@needs_data
+def test_familiar_data_gets_no_warning(client):
+    body = client.post("/predict", json={"cycles": subset_cycles("FD001", 1)}).json()
+    assert body["warning"] is None
+    assert body["out_of_range_share"] == 0.0
+
+
+@needs_data
+def test_unfamiliar_flight_conditions_get_a_warning(client):
+    body = client.post("/predict", json={"cycles": subset_cycles("FD002", 1)}).json()
+    assert body["warning"] is not None
+    assert "unreliable" in body["warning"]
