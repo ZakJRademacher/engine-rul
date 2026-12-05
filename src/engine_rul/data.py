@@ -21,6 +21,20 @@ def _read(path: Path) -> pd.DataFrame:
     return df.astype({"unit": int, "cycle": int})
 
 
+RUL_CAP = 125
+
+
+def add_rul_labels(train: pd.DataFrame, cap: int = RUL_CAP) -> pd.Series:
+    """Cycles left before failure for every training row, capped at `cap`.
+
+    Each training engine runs until it fails, so its last row has 0 cycles
+    left. Returns a Series aligned with `train`'s index.
+    """
+    last_cycle = train.groupby("unit")["cycle"].transform("max")
+    rul = (last_cycle - train["cycle"]).clip(upper=cap)
+    return rul.rename("rul")
+
+
 def load_subset(subset: str, root: Path) -> tuple[pd.DataFrame, pd.DataFrame, pd.Series]:
     """Return (train, test, true_rul) for one subset such as "FD001".
 
