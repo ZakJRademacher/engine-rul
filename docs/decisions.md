@@ -17,4 +17,5 @@ One line per design choice, with the reason.
 - **Train on targets scaled to about 0–1, with the scale stored inside the model.** Networks learn faster near 1 than near 125, and baking the scale in means the exported model's output is already in cycles.
 - **Early stopping on validation engines, restoring the best epoch.** Training stops after 10 epochs without improvement, and the weights from the best epoch are kept, not the last.
 - **MLflow tracks every run.** Parameters, per-epoch curves, final scores and weights are logged, so any number in the README can be traced back to the run that produced it.
+- **Tuning rule written before running, judged on validation only.** One change (longer patience plus a learning-rate schedule) was kept per model only if its mean validation RMSE over 3 seeds improved. It did for the CNN (12.84 → 12.77), not for the LSTM (12.91 → 13.02). Test scores did not move either way, and the trees still lead (13.49 vs 14.56).
 - **CPU PyTorch by default.** The data is small (about 20k rows per subset), so training takes minutes on a CPU and CI can retrain the model on every push.

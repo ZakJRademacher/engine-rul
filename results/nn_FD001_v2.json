@@ -1,0 +1,123 @@
+{
+  "subset": "FD001",
+  "seeds": [
+    0,
+    1,
+    2
+  ],
+  "tag": "v2",
+  "patience": 25,
+  "lr_patience": 5,
+  "models": {
+    "cnn": {
+      "summary": {
+        "val": {
+          "rmse": {
+            "mean": 12.77,
+            "std": 0.69
+          }
+        },
+        "test": {
+          "rmse": {
+            "mean": 14.56,
+            "std": 0.12
+          },
+          "nasa": {
+            "mean": 342.9,
+            "std": 18.36
+          }
+        }
+      },
+      "per_seed": {
+        "0": {
+          "val": {
+            "rmse": 11.79
+          },
+          "test": {
+            "rmse": 14.71,
+            "nasa": 368.4
+          },
+          "epochs": 58,
+          "seconds": 22.7
+        },
+        "1": {
+          "val": {
+            "rmse": 13.32
+          },
+          "test": {
+            "rmse": 14.41,
+            "nasa": 334.4
+          },
+          "epochs": 48,
+          "seconds": 14.8
+        },
+        "2": {
+          "val": {
+            "rmse": 13.2
+          },
+          "test": {
+            "rmse": 14.57,
+            "nasa": 325.9
+          },
+          "epochs": 41,
+          "seconds": 12.8
+        }
+      }
+    },
+    "lstm": {
+      "summary": {
+        "val": {
+          "rmse": {
+            "mean": 13.02,
+            "std": 0.92
+          }
+        },
+        "test": {
+          "rmse": {
+            "mean": 14.76,
+            "std": 0.15
+          },
+          "nasa": {
+            "mean": 400.83,
+            "std": 39.41
+          }
+        }
+      },
+      "per_seed": {
+        "0": {
+          "val": {
+            "rmse": 11.72
+          },
+          "test": {
+            "rmse": 14.97,
+            "nasa": 448.4
+          },
+          "epochs": 87,
+          "seconds": 140.9
+        },
+        "1": {
+          "val": {
+            "rmse": 13.65
+          },
+          "test": {
+            "rmse": 14.63,
+            "nasa": 402.2
+          },
+          "epochs": 80,
+          "seconds": 128.5
+        },
+        "2": {
+          "val": {
+            "rmse": 13.7
+          },
+          "test": {
+            "rmse": 14.68,
+            "nasa": 351.9
+          },
+          "epochs": 49,
+          "seconds": 80.3
+        }
+      }
+    }
+  }
+}

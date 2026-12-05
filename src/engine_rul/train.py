@@ -159,7 +159,8 @@ def main() -> None:
                               patience=args.patience, lr_patience=args.lr_patience)
             per_seed[seed], _ = train_one(args.subset, cfg, args.tag)
             r = per_seed[seed]
-            print(f"{model_name} seed {seed}: test {r['test']}  val {r['val']}"
+            # Progress shows validation only: tuning decisions must not see test scores.
+            print(f"{model_name} seed {seed}: val {r['val']}"
                   f"  ({r['epochs']} epochs, {r['seconds']}s)", flush=True)
         summary = {split: summarise([per_seed[s][split] for s in args.seeds])
                    for split in ("val", "test")}
