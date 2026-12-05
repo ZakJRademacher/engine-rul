@@ -32,6 +32,7 @@ class TrainConfig:
     lr: float = 1e-3
     weight_decay: float = 1e-5
     seed: int = 0
+    lr_patience: int = 0      # >0: halve the learning rate after this many flat epochs
 
 
 class ScaledOutput(nn.Module):
@@ -67,6 +68,8 @@ def fit(X_tr, y_tr, X_val, y_val, cfg: TrainConfig, on_epoch=None):
     scale = float(max(y_tr.max(), 1.0))
     model = ScaledOutput(build_model(cfg.model, X_tr.shape[2], X_tr.shape[1]), scale)
     opt = torch.optim.Adam(model.parameters(), lr=cfg.lr, weight_decay=cfg.weight_decay)
+    sched = (torch.optim.lr_scheduler.ReduceLROnPlateau(opt, factor=0.5, patience=cfg.lr_patience)
+             if cfg.lr_patience > 0 else None)
     loss_fn = nn.MSELoss()
     X_t, y_t = torch.from_numpy(X_tr), torch.from_numpy(y_tr / scale)
 
@@ -86,6 +89,8 @@ def fit(X_tr, y_tr, X_val, y_val, cfg: TrainConfig, on_epoch=None):
         val_rmse = rmse(predict(model, X_val), y_val)
         history["train_loss"].append(total / len(X_t))
         history["val_rmse"].append(val_rmse)
+        if sched:
+            sched.step(val_rmse)
         if on_epoch:
             on_epoch(epoch, history["train_loss"][-1], val_rmse)
 
@@ -99,12 +104,12 @@ def fit(X_tr, y_tr, X_val, y_val, cfg: TrainConfig, on_epoch=None):
     return model, history
 
 
-def train_one(subset: str, cfg: TrainConfig) -> tuple[dict, nn.Module]:
+def train_one(subset: str, cfg: TrainConfig, tag: str = "v1") -> tuple[dict, nn.Module]:
     import mlflow
 
     (X_tr, y_tr), (X_val, y_val), (X_te, y_te), _ = prepare(subset, cfg.seed)
-    with mlflow.start_run(run_name=f"{cfg.model}-{subset}-seed{cfg.seed}"):
-        mlflow.log_params({**asdict(cfg), "subset": subset, "window": WINDOW,
+    with mlflow.start_run(run_name=f"{cfg.model}-{subset}-{tag}-seed{cfg.seed}"):
+        mlflow.log_params({**asdict(cfg), "subset": subset, "window": WINDOW, "tag": tag,
                            "rul_cap": RUL_CAP, "n_train_windows": len(X_tr)})
         start = time.perf_counter()
         model, history = fit(
@@ -119,7 +124,7 @@ def train_one(subset: str, cfg: TrainConfig) -> tuple[dict, nn.Module]:
         mlflow.log_metrics({"best_val_rmse": result["val"]["rmse"],
                             "test_rmse": result["test"]["rmse"],
                             "test_nasa": result["test"]["nasa"]})
-        state = ROOT / "models" / f"{cfg.model}_{subset}_seed{cfg.seed}.pt"
+        state = ROOT / "models" / f"{cfg.model}_{subset}_{tag}_seed{cfg.seed}.pt"
         state.parent.mkdir(exist_ok=True)
         torch.save(model.state_dict(), state)
         mlflow.log_artifact(str(state))
@@ -134,6 +139,9 @@ def main() -> None:
     parser.add_argument("--models", nargs="+", default=["cnn", "lstm"])
     parser.add_argument("--seeds", type=int, nargs="+", default=[0, 1, 2])
     parser.add_argument("--epochs", type=int, default=TrainConfig.epochs)
+    parser.add_argument("--patience", type=int, default=TrainConfig.patience)
+    parser.add_argument("--lr-patience", type=int, default=TrainConfig.lr_patience)
+    parser.add_argument("--tag", default="v1", help="names the runs and the results file")
     args = parser.parse_args()
 
     mlflow.set_tracking_uri(f"sqlite:///{(ROOT / 'mlflow.db').as_posix()}")
@@ -142,12 +150,14 @@ def main() -> None:
         mlflow.create_experiment(name, artifact_location=(ROOT / "mlartifacts").as_uri())
     mlflow.set_experiment(name)
 
-    results = {"subset": args.subset, "seeds": args.seeds, "models": {}}
+    results = {"subset": args.subset, "seeds": args.seeds, "tag": args.tag,
+               "patience": args.patience, "lr_patience": args.lr_patience, "models": {}}
     for model_name in args.models:
         per_seed = {}
         for seed in args.seeds:
-            cfg = TrainConfig(model=model_name, seed=seed, epochs=args.epochs)
-            per_seed[seed], _ = train_one(args.subset, cfg)
+            cfg = TrainConfig(model=model_name, seed=seed, epochs=args.epochs,
+                              patience=args.patience, lr_patience=args.lr_patience)
+            per_seed[seed], _ = train_one(args.subset, cfg, args.tag)
             r = per_seed[seed]
             print(f"{model_name} seed {seed}: test {r['test']}  val {r['val']}"
                   f"  ({r['epochs']} epochs, {r['seconds']}s)", flush=True)
@@ -158,7 +168,8 @@ def main() -> None:
         print(f"{model_name:5s} test RMSE {t['rmse']['mean']:.2f} +/- {t['rmse']['std']:.2f}"
               f"   NASA {t['nasa']['mean']:.0f} +/- {t['nasa']['std']:.0f}", flush=True)
 
-    out = ROOT / "results" / f"nn_{args.subset}.json"
+    suffix = "" if args.tag == "v1" else f"_{args.tag}"
+    out = ROOT / "results" / f"nn_{args.subset}{suffix}.json"
     out.write_text(json.dumps(results, indent=2), encoding="utf-8")
     print(f"wrote {out.relative_to(ROOT).as_posix()}")
 

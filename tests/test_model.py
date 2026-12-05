@@ -63,3 +63,12 @@ def test_early_stopping_keeps_the_best_epoch():
     best = min(history["val_rmse"])
     pred = predict(model, X[200:])
     assert np.sqrt(np.mean((pred - y[200:]) ** 2)) == pytest.approx(best, rel=1e-4)
+
+
+def test_training_runs_with_a_learning_rate_schedule():
+    X, y = toy_problem(n=128)
+    cfg = TrainConfig(model="cnn", epochs=12, patience=12, lr_patience=1, seed=0)
+    seen = []
+    model, history = fit(X[:100], y[:100], X[100:], y[100:], cfg,
+                         on_epoch=lambda e, loss, v: seen.append(v))
+    assert len(seen) == len(history["val_rmse"])  # runs end to end with a schedule
