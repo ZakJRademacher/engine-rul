@@ -78,6 +78,18 @@ class MinMaxScaler:
         out[FEATURES] = (df[FEATURES] - self.min_) / self.span_
         return out
 
+    def to_dict(self) -> dict:
+        """Plain numbers, so a server or browser can scale without pandas."""
+        return {"features": FEATURES, "min": self.min_[FEATURES].tolist(),
+                "span": self.span_[FEATURES].tolist()}
+
+    @classmethod
+    def from_dict(cls, d: dict) -> "MinMaxScaler":
+        scaler = cls()
+        scaler.min_ = pd.Series(d["min"], index=d["features"])
+        scaler.span_ = pd.Series(d["span"], index=d["features"])
+        return scaler
+
 
 def _by_engine(df: pd.DataFrame):
     """Yield (unit, rows in cycle order) for each engine, ignoring input order."""

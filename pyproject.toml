@@ -3,16 +3,30 @@ name = "engine-rul"
 version = "0.1.0"
 description = "Predict jet-engine remaining useful life from sensor data with PyTorch"
 requires-python = ">=3.12,<3.13"
+# Serving needs only these; the Docker image installs nothing else.
 dependencies = [
-    "torch>=2.5",
     "numpy",
-    "pandas",
-    "scikit-learn>=1.9.1",
-    "mlflow>=3.18.0",
+    "onnxruntime>=1.32.0",
+    "fastapi>=0.165.2",
+    "uvicorn>=0.55.0",
 ]
 
 [dependency-groups]
-dev = ["pytest"]
+train = [
+    "torch>=2.5",
+    "pandas",
+    "scikit-learn>=1.9.1",
+    "mlflow>=3.18.0",
+    "onnx>=1.23.2",
+    "onnxscript>=0.7.2",
+]
+dev = [
+    "httpx>=0.29.0",
+    "pytest",
+]
+
+[tool.uv]
+default-groups = ["dev", "train"]   # local `uv sync` gets everything
 
 [build-system]
 requires = ["hatchling"]

@@ -138,3 +138,10 @@ def test_fd001_window_counts():
     Xt, test_units = last_windows(test, window=30)
     assert Xt.shape == (100, 30, 14)
     assert test_units.tolist() == list(range(1, 101))
+
+
+def test_scaler_round_trips_through_a_dict():
+    df = toy({1: 5, 2: 3})
+    scaler = MinMaxScaler().fit(df)
+    again = MinMaxScaler.from_dict(scaler.to_dict())
+    pd.testing.assert_frame_equal(scaler.transform(df), again.transform(df))
