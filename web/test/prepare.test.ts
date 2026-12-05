@@ -1,0 +1,53 @@
+import { describe, expect, it } from "vitest";
+import { interval, outOfRangeShare, scaleRows, trueRulAt, windowRows } from "../src/prepare";
+import type { Bundle, Engine } from "../src/prepare";
+
+const readings = [[1], [2], [3], [4], [5]];
+
+describe("windowRows", () => {
+  it("takes the last rows up to a cycle", () => {
+    expect(windowRows(readings, 5, 3)).toEqual([[3], [4], [5]]);
+    expect(windowRows(readings, 3, 3)).toEqual([[1], [2], [3]]);
+  });
+  it("pads a short history with its first reading", () => {
+    expect(windowRows(readings, 2, 4)).toEqual([[1], [1], [1], [2]]);
+  });
+  it("rejects cycles that do not exist", () => {
+    expect(() => windowRows(readings, 0, 3)).toThrow();
+    expect(() => windowRows(readings, 6, 3)).toThrow();
+  });
+});
+
+const bundle = {
+  scaler: { features: ["a", "b"], min: [10, 0], span: [4, 2] },
+  calibrator: { alpha: 0.1, edges: [50, 100], low: [-8, -30, -29], high: [8, 31, 74] },
+} as unknown as Bundle;
+
+it("scales with the training min and span", () => {
+  expect(scaleRows([[12, 1], [10, 2]], bundle)).toEqual([[0.5, 0.5], [0, 1]]);
+});
+
+it("counts readings outside the training range plus margin", () => {
+  // 1.2 and -0.2 are outside [-0.1, 1.1]; 1.05 is inside
+  expect(outOfRangeShare([[0.5, 1.2], [-0.2, 1.05]])).toBe(0.5);
+});
+
+describe("interval", () => {
+  it("uses the band the prediction falls in", () => {
+    expect(interval(30, bundle.calibrator)).toEqual([22, 38]);
+    expect(interval(70, bundle.calibrator)).toEqual([40, 101]);
+    expect(interval(120, bundle.calibrator)).toEqual([91, 194]);
+  });
+  it("puts a prediction exactly on an edge in the band above, like numpy", () => {
+    expect(interval(50, bundle.calibrator)).toEqual([20, 81]);
+  });
+  it("never goes below zero", () => {
+    expect(interval(3, bundle.calibrator)[0]).toBe(0);
+  });
+});
+
+it("works out the true cycles left from the answer at the end", () => {
+  const engine = { readings, rul_at_end: 20 } as unknown as Engine;
+  expect(trueRulAt(engine, 5)).toBe(20);
+  expect(trueRulAt(engine, 1)).toBe(24);
+});

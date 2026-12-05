@@ -1,0 +1,56 @@
+[
+  {
+    "engine": "FD001-12",
+    "upto": 5,
+    "rul": 125.49,
+    "low": 96.1,
+    "high": 199.79,
+    "out_of_range_share": 0.0,
+    "warned": false
+  },
+  {
+    "engine": "FD001-12",
+    "upto": 30,
+    "rul": 125.71,
+    "low": 96.32,
+    "high": 200.01,
+    "out_of_range_share": 0.0,
+    "warned": false
+  },
+  {
+    "engine": "FD001-12",
+    "upto": 217,
+    "rul": 106.59,
+    "low": 77.2,
+    "high": 180.89,
+    "out_of_range_share": 0.0,
+    "warned": false
+  },
+  {
+    "engine": "FD002-1",
+    "upto": 5,
+    "rul": 2362.37,
+    "low": 2332.98,
+    "high": 2436.67,
+    "out_of_range_share": 0.874,
+    "warned": true
+  },
+  {
+    "engine": "FD002-1",
+    "upto": 30,
+    "rul": 662.74,
+    "low": 633.35,
+    "high": 737.04,
+    "out_of_range_share": 0.933,
+    "warned": true
+  },
+  {
+    "engine": "FD002-1",
+    "upto": 258,
+    "rul": 2815.98,
+    "low": 2786.59,
+    "high": 2890.28,
+    "out_of_range_share": 0.743,
+    "warned": true
+  }
+]

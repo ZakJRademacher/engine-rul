@@ -1,0 +1,23 @@
+{
+  "name": "engine-rul-web",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "scripts": {
+    "copy-model": "node scripts/copy-model.mjs",
+    "dev": "npm run copy-model && vite",
+    "build": "npm run copy-model && tsc && vite build",
+    "test": "npm run copy-model && vitest",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "@fontsource/b612": "^5.3.0",
+    "onnxruntime-web": "^1.31.1"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.1",
+    "vitest": "^5.1.2"
+  }
+}
