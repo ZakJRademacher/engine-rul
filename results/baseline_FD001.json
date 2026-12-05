@@ -1,0 +1,108 @@
+{
+  "subset": "FD001",
+  "seeds": [
+    0,
+    1,
+    2
+  ],
+  "models": {
+    "ridge": {
+      "summary": {
+        "val": {
+          "rmse": {
+            "mean": 19.43,
+            "std": 0.85
+          }
+        },
+        "test": {
+          "rmse": {
+            "mean": 19.11,
+            "std": 0.04
+          },
+          "nasa": {
+            "mean": 659.03,
+            "std": 24.71
+          }
+        }
+      },
+      "per_seed": {
+        "0": {
+          "val": {
+            "rmse": 18.78
+          },
+          "test": {
+            "rmse": 19.06,
+            "nasa": 637.3
+          }
+        },
+        "1": {
+          "val": {
+            "rmse": 20.63
+          },
+          "test": {
+            "rmse": 19.13,
+            "nasa": 646.2
+          }
+        },
+        "2": {
+          "val": {
+            "rmse": 18.89
+          },
+          "test": {
+            "rmse": 19.14,
+            "nasa": 693.6
+          }
+        }
+      }
+    },
+    "gradient_boosting": {
+      "summary": {
+        "val": {
+          "rmse": {
+            "mean": 12.76,
+            "std": 0.45
+          }
+        },
+        "test": {
+          "rmse": {
+            "mean": 13.49,
+            "std": 0.24
+          },
+          "nasa": {
+            "mean": 258.83,
+            "std": 6.17
+          }
+        }
+      },
+      "per_seed": {
+        "0": {
+          "val": {
+            "rmse": 12.51
+          },
+          "test": {
+            "rmse": 13.76,
+            "nasa": 264.7
+          }
+        },
+        "1": {
+          "val": {
+            "rmse": 12.37
+          },
+          "test": {
+            "rmse": 13.54,
+            "nasa": 250.3
+          }
+        },
+        "2": {
+          "val": {
+            "rmse": 13.39
+          },
+          "test": {
+            "rmse": 13.17,
+            "nasa": 261.5
+          }
+        }
+      }
+    }
+  }
+}

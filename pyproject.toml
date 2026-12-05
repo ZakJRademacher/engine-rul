@@ -3,7 +3,12 @@ name = "engine-rul"
 version = "0.1.0"
 description = "Predict jet-engine remaining useful life from sensor data with PyTorch"
 requires-python = ">=3.12,<3.13"
-dependencies = ["torch>=2.5", "numpy", "pandas"]
+dependencies = [
+    "torch>=2.5",
+    "numpy",
+    "pandas",
+    "scikit-learn>=1.9.1",
+]
 
 [dependency-groups]
 dev = ["pytest"]
