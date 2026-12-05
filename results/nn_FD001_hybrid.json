@@ -1,0 +1,68 @@
+{
+  "subset": "FD001",
+  "seeds": [
+    0,
+    1,
+    2
+  ],
+  "tag": "hybrid",
+  "patience": 25,
+  "lr_patience": 5,
+  "models": {
+    "hybrid": {
+      "summary": {
+        "val": {
+          "rmse": {
+            "mean": 13.2,
+            "std": 0.72
+          }
+        },
+        "test": {
+          "rmse": {
+            "mean": 14.82,
+            "std": 0.37
+          },
+          "nasa": {
+            "mean": 325.2,
+            "std": 10.64
+          }
+        }
+      },
+      "per_seed": {
+        "0": {
+          "val": {
+            "rmse": 12.18
+          },
+          "test": {
+            "rmse": 14.88,
+            "nasa": 340.1
+          },
+          "epochs": 32,
+          "seconds": 16.7
+        },
+        "1": {
+          "val": {
+            "rmse": 13.72
+          },
+          "test": {
+            "rmse": 14.34,
+            "nasa": 315.9
+          },
+          "epochs": 37,
+          "seconds": 13.6
+        },
+        "2": {
+          "val": {
+            "rmse": 13.71
+          },
+          "test": {
+            "rmse": 15.24,
+            "nasa": 319.6
+          },
+          "epochs": 31,
+          "seconds": 11.6
+        }
+      }
+    }
+  }
+}
