@@ -1,0 +1,82 @@
+name: tests
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  python:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@v10
+        with:
+          python-version: "3.12"
+          enable-cache: true
+      - uses: actions/cache@v6
+        id: data
+        with:
+          path: data/raw
+          key: cmapss-v1
+      # NASA's C-MAPSS files are not in the repo; without them the data tests would only skip.
+      - name: Download NASA C-MAPSS data
+        if: steps.data.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p data/raw
+          curl -sSfL -o /tmp/CMAPSSData.zip https://data.nasa.gov/docs/legacy/CMAPSSData.zip
+          echo "74bef434a34db25c7bf72e668ea4cd52afe5f2cf8e44367c55a82bfd91a5a34f  /tmp/CMAPSSData.zip" | sha256sum -c -
+          unzip -q /tmp/CMAPSSData.zip -d data/raw
+      - run: uv sync --frozen
+      - run: uv run pytest -q -rs
+
+  web:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci
+      # Includes the test that checks the page's answers against the Python service's.
+      - run: npm test -- --run
+      - run: npm run build
+
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - run: docker build -t engine-rul .
+      - name: Start the service and call it
+        run: |
+          docker run -d --name api -p 8000:8000 engine-rul
+          for i in $(seq 1 30); do curl -sf localhost:8000/health && break; sleep 1; done
+          python3 - <<'PY'
+          import json, urllib.request
+          row = {"sensor_2": 642.5, "sensor_3": 1590, "sensor_4": 1410, "sensor_7": 553,
+                 "sensor_8": 2388.1, "sensor_9": 9050, "sensor_11": 47.5, "sensor_12": 521,
+                 "sensor_13": 2388.1, "sensor_14": 8140, "sensor_15": 8.44, "sensor_17": 393,
+                 "sensor_20": 38.8, "sensor_21": 23.3}
+          req = urllib.request.Request("http://localhost:8000/predict",
+                                       data=json.dumps({"cycles": [row] * 30}).encode(),
+                                       headers={"Content-Type": "application/json"})
+          body = json.load(urllib.request.urlopen(req))
+          print(body)
+          assert body["low"] <= body["rul"] <= body["high"], body
+          assert body["warning"] is None, body
+          PY
+      - if: always()
+        run: docker logs api || true
