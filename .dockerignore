@@ -1,0 +1,14 @@
+.venv
+.git
+data
+models
+mlartifacts
+mlflow.db
+results
+tests
+docs
+web
+**/__pycache__
+.pytest_cache
+CLAUDE.md
+.superpowers

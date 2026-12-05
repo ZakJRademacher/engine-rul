@@ -1,0 +1,67 @@
+"""The HTTP service must give the same answer as offline inference."""
+
+import json
+from pathlib import Path
+
+import pytest
+from fastapi.testclient import TestClient
+
+from engine_rul.service import create_app
+
+ROOT = Path(__file__).resolve().parents[1]
+BUNDLE = json.loads((ROOT / "artifacts" / "bundle.json").read_text(encoding="utf-8"))
+needs_data = pytest.mark.skipif(not (ROOT / "data/raw/test_FD001.txt").exists(),
+                                reason="C-MAPSS files not in data/raw")
+
+
+@pytest.fixture(scope="module")
+def client():
+    return TestClient(create_app(ROOT / "artifacts"))
+
+
+def engine_cycles(unit: int) -> list[dict]:
+    from engine_rul.data import load_subset
+    _, test_df, _ = load_subset("FD001", ROOT / "data" / "raw")
+    rows = test_df[test_df["unit"] == unit].sort_values("cycle")
+    sensors = [c for c in rows.columns if c.startswith("sensor_")]
+    return rows[sensors].to_dict(orient="records")     # all 21 sensors, as a client would
+
+
+def test_health_names_the_model(client):
+    body = client.get("/health").json()
+    assert body["status"] == "ok"
+    assert body["model_version"] == BUNDLE["version"]
+
+
+@needs_data
+def test_predict_matches_offline_inference(client):
+    unit = BUNDLE["reference"]["units"][0]
+    body = client.post("/predict", json={"cycles": engine_cycles(unit)}).json()
+    assert body["rul"] == pytest.approx(BUNDLE["reference"]["rul"][0], abs=0.006)  # rounding to 0.01
+    assert body["low"] <= body["rul"] <= body["high"]
+    assert body["cycles_used"] == 30 and body["padded"] is False
+    assert body["range_target"] == pytest.approx(0.9)
+
+
+@needs_data
+def test_short_history_is_padded(client):
+    body = client.post("/predict", json={"cycles": engine_cycles(1)[:5]}).json()
+    assert body["padded"] is True and body["cycles_used"] == 5
+
+
+@needs_data
+def test_missing_sensor_is_rejected_by_name(client):
+    cycles = engine_cycles(1)
+    del cycles[-1]["sensor_11"]
+    resp = client.post("/predict", json={"cycles": cycles})
+    assert resp.status_code == 422
+    assert "sensor_11" in resp.json()["detail"]
+
+
+def test_empty_request_is_rejected(client):
+    assert client.post("/predict", json={"cycles": []}).status_code == 422
+
+
+def test_non_numbers_are_rejected(client):
+    resp = client.post("/predict", json={"cycles": [{"sensor_2": "hot"}]})
+    assert resp.status_code == 422
