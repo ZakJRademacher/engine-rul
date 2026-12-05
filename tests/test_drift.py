@@ -63,3 +63,11 @@ def test_out_of_range_share_by_hand():
     window = np.array([[0.5, 0.5], [1.2, 0.5], [-0.2, 0.5], [1.05, 0.5]])
     # 8 readings; 1.2 and -0.2 are outside [-0.1, 1.1]; 1.05 is inside
     assert out_of_range_share(window, margin=0.1) == pytest.approx(2 / 8)
+
+
+def test_status_is_decided_on_the_unrounded_psi(monkeypatch):
+    # 0.24998 is moderate; rounding to 4 places first would make it 0.25, major.
+    import engine_rul.drift as drift
+    ref = DriftReference(["a"]).fit(np.arange(100.0)[:, None])
+    monkeypatch.setattr(drift, "psi", lambda expected, actual: 0.24998)
+    assert ref.check(np.arange(100.0)[:, None])["status"] == "moderate"

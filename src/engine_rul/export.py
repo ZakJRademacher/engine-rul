@@ -65,7 +65,9 @@ def main() -> None:
 
     bundle = {
         "version": f"cnn-{args.subset}-seed{args.seed}",
-        "subset": args.subset, "window": WINDOW, "features": FEATURES,
+        "subset": args.subset, "seed": args.seed,
+        "train_units": [int(u) for u in parts["train_units"]],
+        "window": WINDOW, "features": FEATURES,
         "scaler": scaler.to_dict(), "calibrator": cal.to_dict(),
         "test": {k: result[k] for k in ("test_rmse", "test_nasa", "covered", "n_test")},
         "reference": {"units": units[:N_REFERENCE].tolist(),

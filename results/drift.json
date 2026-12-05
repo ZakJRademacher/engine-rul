@@ -1,5 +1,5 @@
 {
-  "reference": "FD001 seed-0 training engines",
+  "reference": "cnn-FD001-seed0 training engines",
   "rules": {
     "psi_moderate": 0.1,
     "psi_major": 0.25,

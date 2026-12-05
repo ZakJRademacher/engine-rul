@@ -46,3 +46,15 @@ def test_committed_bundle_reproduces_its_reference_predictions():
     keep = np.isin(units, bundle["reference"]["units"])
     pred = np.clip(onnx_predict(ROOT / "artifacts" / "model.onnx", X[keep]), 0, None)
     np.testing.assert_allclose(pred, bundle["reference"]["rul"], atol=1e-3)
+
+
+@pytest.mark.skipif(not BUNDLE.exists() or not (ROOT / "data/raw/train_FD001.txt").exists(),
+                    reason="needs the exported bundle and the C-MAPSS files")
+def test_bundle_names_the_engines_it_was_trained_on():
+    from engine_rul.data import load_subset
+    from engine_rul.uncertainty import split_three_ways
+
+    bundle = json.loads(BUNDLE.read_text(encoding="utf-8"))
+    train_df, _, _ = load_subset(bundle["subset"], ROOT / "data" / "raw")
+    expected = split_three_ways(train_df["unit"].to_numpy(), seed=bundle["seed"])[0]
+    assert bundle["train_units"] == expected.tolist()

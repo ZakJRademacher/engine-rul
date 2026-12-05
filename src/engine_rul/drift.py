@@ -63,12 +63,13 @@ class DriftReference:
 
     def check(self, rows: np.ndarray) -> dict:
         rows = np.asarray(rows, np.float64)
-        per = {name: round(psi(exp, self._shares(rows[:, j], edges)), 4)
+        per = {name: psi(exp, self._shares(rows[:, j], edges))
                for j, (name, edges, exp) in enumerate(zip(self.names, self.edges_,
                                                           self.expected_))}
         worst = max(per, key=per.get)
-        return {"status": psi_status(per[worst]), "max_psi": per[worst],
-                "worst_feature": worst, "psi": per}
+        # Classify and rank on the exact values; round only what is reported.
+        return {"status": psi_status(per[worst]), "max_psi": round(per[worst], 4),
+                "worst_feature": worst, "psi": {k: round(v, 4) for k, v in per.items()}}
 
     def to_dict(self) -> dict:
         return {"names": self.names, "bins": self.bins,
@@ -87,16 +88,15 @@ def main() -> None:
     from engine_rul.data import FEATURES, MinMaxScaler, last_windows, load_subset
     from engine_rul.export import onnx_predict
     from engine_rul.metrics import rmse
-    from engine_rul.uncertainty import split_three_ways
 
     artifacts = ROOT / "artifacts"
     bundle = json.loads((artifacts / "bundle.json").read_text(encoding="utf-8"))
     scaler = MinMaxScaler.from_dict(bundle["scaler"])
     raw = ROOT / "data" / "raw"
 
-    # Reference: the exact training engines of the served model (FD001, seed 0).
-    train_df, _, _ = load_subset("FD001", raw)
-    train_units = split_three_ways(train_df["unit"].to_numpy(), seed=0)[0]
+    # Reference: the exact engines the served model was trained on, as the bundle records.
+    train_df, _, _ = load_subset(bundle["subset"], raw)
+    train_units = bundle["train_units"]
     ref_rows = scaler.transform(train_df[train_df["unit"].isin(train_units)])[FEATURES]
     reference = DriftReference(names=FEATURES).fit(ref_rows.to_numpy())
     (artifacts / "drift_reference.json").write_text(json.dumps(reference.to_dict()),
@@ -126,7 +126,7 @@ def main() -> None:
               f" | FD001 model RMSE {r['model_rmse']:8.2f}")
 
     out = ROOT / "results" / "drift.json"
-    out.write_text(json.dumps({"reference": "FD001 seed-0 training engines",
+    out.write_text(json.dumps({"reference": f"{bundle['version']} training engines",
                                "rules": {"psi_moderate": MODERATE, "psi_major": MAJOR,
                                          "range_margin": RANGE_MARGIN,
                                          "range_limit": RANGE_LIMIT},
