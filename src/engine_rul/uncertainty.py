@@ -76,13 +76,17 @@ class BinnedConformal:
         return np.clip(lo, 0, None), hi
 
     def to_dict(self) -> dict:
-        return {"alpha": self.alpha, "edges": list(self.edges), "low": self.low_,
-                "high": self.high_, "counts": self.counts_}
+        # JSON has no infinity: an unbounded end (too few points in a band) is null.
+        def ends(v): return [x if math.isfinite(x) else None for x in v]
+        return {"alpha": self.alpha, "edges": list(self.edges), "low": ends(self.low_),
+                "high": ends(self.high_), "counts": self.counts_}
 
     @classmethod
     def from_dict(cls, d: dict) -> "BinnedConformal":
         cal = cls(d["alpha"], tuple(d["edges"]))
-        cal.low_, cal.high_, cal.counts_ = list(d["low"]), list(d["high"]), list(d["counts"])
+        cal.low_ = [-math.inf if x is None else x for x in d["low"]]
+        cal.high_ = [math.inf if x is None else x for x in d["high"]]
+        cal.counts_ = list(d["counts"])
         return cal
 
 
@@ -160,7 +164,7 @@ def run_seed(subset: str, seed: int, alpha: float = 0.1) -> tuple[dict, dict]:
                   for b, name in enumerate(("<50", "50-100", ">=100"))],
         "epochs": len(history["val_rmse"]),
     }
-    return result, {"model": model, "scaler": scaler, "calibrator": cal}
+    return result, {"model": model, "scaler": scaler, "calibrator": cal, "train_units": tr_u}
 
 
 def main() -> None:
@@ -185,7 +189,7 @@ def main() -> None:
     out = ROOT / "results" / f"conformal_{args.subset}.json"
     out.write_text(json.dumps({"subset": args.subset, "alpha": args.alpha, "bands": BANDS,
                                "calibration_truth": "uncapped", "per_seed": per_seed},
-                              indent=2), encoding="utf-8")
+                              indent=2, allow_nan=False), encoding="utf-8")
     print(f"wrote {out.relative_to(ROOT).as_posix()}")
 
 

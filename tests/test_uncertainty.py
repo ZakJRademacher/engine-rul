@@ -108,3 +108,15 @@ def test_validation_engines_match_the_earlier_two_way_split():
     from engine_rul.uncertainty import split_three_ways
     units = np.arange(1, 101)
     assert list(split_three_ways(units, seed=1)[1]) == list(split_engines(units, 0.2, seed=1)[1])
+
+
+def test_infinite_edges_survive_strict_json():
+    # Two points in a band: the 90% rank is past n, so that band's range is unbounded.
+    cal = BinnedConformal(alpha=0.1, edges=(50,)).fit(
+        np.array([10.0, 20.0, 60.0, 70.0]), np.array([12.0, 18.0, 65.0, 66.0]))
+    assert cal.high_[0] == np.inf and cal.low_[0] == -np.inf
+    import json
+    text = json.dumps(cal.to_dict(), allow_nan=False)        # raises on Infinity
+    back = BinnedConformal.from_dict(json.loads(text))
+    lo, hi = back.interval(np.array([30.0]))
+    assert lo[0] == 0 and hi[0] == np.inf

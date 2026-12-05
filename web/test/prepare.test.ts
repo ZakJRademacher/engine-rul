@@ -44,6 +44,10 @@ describe("interval", () => {
   it("never goes below zero", () => {
     expect(interval(3, bundle.calibrator)[0]).toBe(0);
   });
+  it("treats a null end as unbounded, as the Python calibrator saves it", () => {
+    const cal = { alpha: 0.1, edges: [], low: [null], high: [null] };
+    expect(interval(40, cal)).toEqual([0, Infinity]);
+  });
 });
 
 it("works out the true cycles left from the answer at the end", () => {

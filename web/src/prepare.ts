@@ -7,7 +7,8 @@ export type Bundle = {
   window: number;
   features: string[];
   scaler: { features: string[]; min: number[]; span: number[] };
-  calibrator: { alpha: number; edges: number[]; low: number[]; high: number[] };
+  // null = unbounded (a band had too few calibration points); JSON has no infinity.
+  calibrator: { alpha: number; edges: number[]; low: (number | null)[]; high: (number | null)[] };
   test: { test_rmse: number; test_nasa: number; covered: number; n_test: number };
 };
 
@@ -72,7 +73,9 @@ export function allWindows(engine: Engine, bundle: Bundle): { batch: Float32Arra
 export function interval(pred: number, cal: Bundle["calibrator"]): [number, number] {
   // Same as numpy searchsorted(edges, pred, side="right"): edges at or below pred.
   const band = cal.edges.filter((e) => e <= pred).length;
-  return [Math.max(0, pred + cal.low[band]), pred + cal.high[band]];
+  const low = cal.low[band] ?? -Infinity;
+  const high = cal.high[band] ?? Infinity;
+  return [Math.max(0, pred + low), pred + high];
 }
 
 /** True cycles left at row t (1-based): known because the official answer is at the end. */
