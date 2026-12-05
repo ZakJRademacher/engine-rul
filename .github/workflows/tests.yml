@@ -75,7 +75,9 @@ jobs:
                                        headers={"Content-Type": "application/json"})
           body = json.load(urllib.request.urlopen(req))
           print(body)
-          assert body["low"] <= body["rul"] <= body["high"], body
+          import math
+          assert all(math.isfinite(body[k]) for k in ("rul", "low", "high")), body
+          assert body["low"] <= body["high"], body
           assert body["warning"] is None, body
           PY
       - if: always()

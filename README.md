@@ -2,19 +2,19 @@
 
 ![A test engine near the end of its life: predicted 18 cycles left, range 10 to 26, truth 21](docs/screenshot.jpg)
 
+**Live demo:** https://zakjrademacher.github.io/engine-rul/ (the model runs in your browser)
+
 How many more flights will this jet engine make before it fails? This project predicts an
-engine's **remaining useful life** (RUL) from its sensor log, gives a **range** that should hold
+engine's **remaining useful life** (RUL) from its sensor log, gives a **range** meant to hold
 the true answer 9 times in 10, and **warns** when the readings look unlike anything it was
 trained on.
 
 - A 1D convolutional network in **PyTorch**, compared honestly with simpler models.
-- Every training run tracked in **MLflow**; every result averaged over 3 seeds.
+- Every training run tracked in **MLflow**; benchmark results averaged over 3 seeds.
 - **Conformal prediction** turns each prediction into a calibrated range.
 - Exported to **ONNX** and served by a small **FastAPI** service (Dockerfile included) that needs no PyTorch.
 - A **drift check** flags data from conditions the model never saw.
 - A demo page runs the same ONNX model **in the browser** with ONNX Runtime Web. A test checks it gives the same answers as the Python service.
-
-Live demo: https://zakjrademacher.github.io/engine-rul/
 
 ## The problem
 
@@ -69,8 +69,19 @@ Near failure, the band that matters most, the ranges are slightly too narrow (86
 90% target). Windows from one calibration engine are correlated, so the guarantee is only
 approximate; the independent test engines are the honest check. Holding out calibration
 engines costs a little accuracy: this model's test RMSE is 14.85 on average instead of 14.56.
+The calibration engines were training engines in the earlier tuning runs, so the training
+settings were chosen with them in view; the models calibrated here never trained on them.
+
+**What 90% means here.** Coverage is measured once per test engine, at its last recorded
+cycle. It does not hold for every cycle of an engine's life. Across the full histories of the
+five engines in the demo, the range held the truth at 477 of 1,230 cycles (39%). Those engines
+were picked for having the longest records, so early on their true remaining life is far above
+the 125-cycle cap the network learned, and it predicts too little.
 
 ### Drift (the FD001 model on other subsets)
+
+These numbers come from the single served model (seed 0), not a 3-seed mean; its FD001 test
+RMSE is 15.2.
 
 | Test set | What is different | Engines warned | Fleet PSI | FD001 model's RMSE |
 |---|---|---|---|---|
@@ -135,6 +146,7 @@ The demo page: `npm --prefix web install`, then `npm --prefix web test -- --run`
 - Only FD001 is used for training; the other subsets serve as drift tests.
 - The Docker image is built in CI, not run against real traffic.
 - The 90% ranges fall short near failure (86%), and their guarantee is approximate because calibration windows are correlated.
+- Range coverage is measured at each test engine's last cycle only; across whole engine histories it is much lower (39% on the demo engines).
 - The fleet drift check raises a false alarm on FD001's own test set (see above).
 - Results come from NASA's simulation, not real engines.
 

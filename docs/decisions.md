@@ -32,3 +32,11 @@ One line per design choice, with the reason.
 - **The per-request check works; the fleet PSI raised a false alarm.** It warned on 0 of 100 FD001 test engines and on every FD002 and FD004 engine (six flight conditions, where the FD001 model's RMSE is about 3,000 cycles). But fleet PSI on FD001's own test set came out at 0.35, "major". The reference holds whole engine lives, up to failure, while test engines stop part-way, so a healthy, younger fleet looks different. A fairer reference would compare like with like (for example each engine's first cycles); that change is listed as a follow-up rather than tuned after seeing this result.
 - **A new failure mode is only partly caught.** FD003 adds fan wear under the same flight conditions: fleet PSI flags it (1.36), but only 25 of 100 engines trigger the per-request warning, while the model's RMSE rises to 72. Input checks catch new conditions better than new kinds of wear.
 - **CPU PyTorch by default.** The data is small (about 20k rows per subset), so training takes minutes on a CPU and CI can retrain the model on every push.
+
+## Hardening before publishing
+- **Request size is capped from the header (1 MB, Content-Length required).** Big bodies are refused before any byte is parsed; a chunked body has no declared size, so it is refused too.
+- **Finite checks after the float32 cast, and on the model's output.** A reading like 1e300 is a valid float64 but becomes infinity once scaled to float32; checking only the raw input missed it.
+- **Unbounded range ends are saved as null.** JSON has no infinity, and writing it anyway produces files other tools reject.
+- **Drift status is decided on the exact PSI.** Rounding first could turn 0.24998 into "major"; rounding is for display only.
+- **The bundle records its seed and training engines.** The drift reference is built from that list, so it cannot silently diverge from the model it describes.
+- **The demo shows how often the range held for the engine on screen.** The 90% was measured at each test engine's last cycle; the demo shows whole lives, where coverage is far lower, and the page should not imply otherwise.
