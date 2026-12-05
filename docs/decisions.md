@@ -12,4 +12,9 @@ One line per design choice, with the reason.
 - **NASA score only on the official test set.** It is a sum, so it grows with the number of predictions; over thousands of validation windows it is not comparable with anything. Validation uses RMSE.
 - **Two baselines before any neural net.** A linear model and gradient-boosted trees on three hand-made features per sensor (last value, mean, slope). The trees reach test RMSE 13.5 on FD001, which is the bar the network must clear.
 - **Every result is mean ± spread over 3 seeds.** One lucky split can flatter a model; the spread shows how much of a difference is real.
+- **A 1D-CNN that flattens instead of averaging over time.** Global average pooling would throw away *when* in the window a pattern appeared; wear in the last few cycles matters more than wear 30 cycles ago.
+- **An LSTM as the second model.** It reads the window cycle by cycle, the classic sequence approach, so comparing it with the CNN shows whether the extra memory machinery pays off on this data.
+- **Train on targets scaled to about 0–1, with the scale stored inside the model.** Networks learn faster near 1 than near 125, and baking the scale in means the exported model's output is already in cycles.
+- **Early stopping on validation engines, restoring the best epoch.** Training stops after 10 epochs without improvement, and the weights from the best epoch are kept, not the last.
+- **MLflow tracks every run.** Parameters, per-epoch curves, final scores and weights are logged, so any number in the README can be traced back to the run that produced it.
 - **CPU PyTorch by default.** The data is small (about 20k rows per subset), so training takes minutes on a CPU and CI can retrain the model on every push.
