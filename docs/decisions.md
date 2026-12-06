@@ -40,3 +40,9 @@ One line per design choice, with the reason.
 - **Drift status is decided on the exact PSI.** Rounding first could turn 0.24998 into "major"; rounding is for display only.
 - **The bundle records its seed and training engines.** The drift reference is built from that list, so it cannot silently diverge from the model it describes.
 - **The demo shows how often the range held for the engine on screen.** The 90% was measured at each test engine's last cycle; the demo shows whole lives, where coverage is far lower, and the page should not imply otherwise.
+
+## Demo page
+- **One word for one thing: "flights".** NASA calls them cycles; the headline asked about flights while the rest said cycles. The page now says flights throughout and explains the term once.
+- **The answer is a sentence with a verdict.** "18 more flights, likely 10 to 26; it actually had 21 left: inside the likely range" can be read without knowing what a prediction interval is. Inside or outside is shown with an icon and words, not colour alone.
+- **The training cap is drawn on the chart.** Labels above 125 flights were counted as 125, so early in a long life the guess sits flat near 125 and the range misses. Without the line, that reads as a bug.
+- **Playback sits next to the answer.** Below a tall chart, the Play button was easy to miss; it is the main way to see the model work.

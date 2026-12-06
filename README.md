@@ -1,6 +1,6 @@
 # Engine RUL
 
-![A test engine near the end of its life: predicted 18 cycles left, range 10 to 26, truth 21](docs/screenshot.jpg)
+![The demo on a test engine near the end of its life: the model expects 18 more flights, likely 10 to 26; it actually had 21 left](docs/screenshot.jpg)
 
 **Live demo:** https://zakjrademacher.github.io/engine-rul/ (the model runs in your browser)
 

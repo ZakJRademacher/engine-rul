@@ -3,94 +3,122 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Engine life: cycles left before failure</title>
-    <meta name="description" content="A neural network reads a jet engine's sensors and predicts how many flights it has left, with a range. It runs in your browser." />
+    <title>Engine life: how many flights are left?</title>
+    <meta name="description" content="A neural network reads a jet engine's sensors and guesses how many flights it has left before it fails, with a likely range. It runs in your browser." />
   </head>
   <body>
     <main class="page">
       <header class="intro">
         <h1>How many flights does this engine have left?</h1>
         <p>
-          A small neural network reads the last 30 flights of a turbofan engine's sensor log and
-          predicts how many more it will fly before it fails, with a range around that guess. Pick
-          an engine and drag through its life to see how close it gets. The model runs here, in
-          your browser.
+          A neural network reads a jet engine's sensor log and guesses how many more flights it will
+          make before it fails, with a likely range around the guess. These are real test engines
+          from NASA, so we know the true answer and can check it. Everything runs in your browser.
         </p>
       </header>
 
-      <section class="controls" aria-label="Choose an engine">
-        <div class="engines" id="engines" role="radiogroup" aria-label="Engine"></div>
+      <section class="pick" aria-labelledby="pick-title">
+        <h2 id="pick-title">Pick an engine</h2>
+        <div class="engines" id="engines" role="radiogroup" aria-labelledby="pick-title"></div>
       </section>
 
-      <section class="readout" aria-live="polite" id="readout">
-        <div class="figure">
-          <p class="label" id="readout-label">Predicted cycles left</p>
-          <p class="number"><span id="pred">–</span></p>
-          <p class="range" id="range">Loading the model…</p>
+      <section class="readout" aria-label="The model's guess">
+        <div class="answer" aria-live="polite">
+          <p class="lead" id="lead">Loading the model…</p>
+          <p class="number"><span id="pred">–</span> <span class="unit">more flights</span></p>
+          <p class="likely" id="likely"></p>
+          <p class="verdict" id="verdict"></p>
         </div>
         <div class="gauge-wrap">
-          <svg class="gauge" id="gauge" viewBox="0 0 520 120" role="img" aria-labelledby="gauge-title">
-            <title id="gauge-title">Prediction, its range and the true cycles left</title>
+          <svg class="gauge" id="gauge" viewBox="0 0 520 110" role="img" aria-labelledby="gauge-title">
+            <title id="gauge-title">The guess, its likely range and the actual flights left</title>
           </svg>
+          <ul class="key" aria-hidden="true">
+            <li><span class="k-range"></span>Likely range</li>
+            <li><span class="k-guess"></span>Best guess</li>
+            <li><span class="k-actual"></span>Actual</li>
+          </ul>
           <p class="status" id="status"></p>
+        </div>
+        <div class="scrub">
+          <button type="button" id="play" class="play" aria-describedby="scrub-hint">
+            <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path id="play-icon" d="M2 1 L13 7 L2 13 Z" fill="currentColor"/></svg>
+            <span id="play-text">Play its life</span>
+          </button>
+          <label class="slider">
+            <span class="visually-hidden">Flight</span>
+            <input type="range" id="cycle" min="1" max="1" value="1" />
+          </label>
+          <output id="cycle-text" for="cycle">Flight 1</output>
+          <p class="hint" id="scrub-hint">Or drag the slider to any flight.</p>
         </div>
       </section>
 
-      <section class="timeline" aria-label="Engine life">
+      <section class="timeline" aria-labelledby="timeline-title">
         <div class="chart-head">
-          <h2>Prediction over the engine's life</h2>
+          <h2 id="timeline-title">The guess over the engine's life</h2>
           <ul class="legend">
-            <li><span class="swatch pred"></span>Predicted, with range</li>
-            <li><span class="swatch truth"></span>True cycles left</li>
+            <li><span class="swatch pred"></span>Guess, with likely range</li>
+            <li><span class="swatch truth"></span>Actual flights left</li>
           </ul>
         </div>
         <div class="chart" id="chart"></div>
-        <div class="scrub">
-          <button type="button" id="play" class="play">Play</button>
-          <label class="slider">
-            <span class="visually-hidden">Flight cycle</span>
-            <input type="range" id="cycle" min="1" max="1" value="1" />
-          </label>
-          <output id="cycle-text" for="cycle">Cycle 1</output>
-        </div>
+        <p class="note">
+          In training, every answer above 125 flights was counted as 125, so early in a long life
+          the model guesses too low and the range misses. Watch it close in on the actual line as failure gets near.
+        </p>
         <p class="note" id="held"></p>
       </section>
 
-      <section class="sensors" aria-label="Sensors">
-        <h2>What the model sees</h2>
-        <p class="note">Four of the 14 sensors it reads. The shaded part is the 30-cycle window behind the current prediction.</p>
+      <section class="sensors" aria-labelledby="sensors-title">
+        <h2 id="sensors-title">What the model reads</h2>
+        <p class="note">
+          Four of the 14 sensors it uses. Temperatures, pressures and speeds creep as parts wear.
+          The shaded strip is the last 30 flights, the only part the model looks at for each guess.
+        </p>
         <div class="sensor-grid" id="sensors"></div>
       </section>
 
       <details class="numbers">
-        <summary>Numbers behind the chart</summary>
+        <summary>Show the numbers as a table</summary>
         <div id="table"></div>
       </details>
 
-      <section class="about">
-        <h2>How it was built, and how well it does</h2>
-        <p>
-          NASA's C-MAPSS data simulates a fleet of turbofan engines flown until they fail. The model
-          is a one-dimensional convolutional network trained in PyTorch, exported to ONNX and run
-          here with ONNX Runtime Web. The range comes from conformal prediction on 15 engines the
-          network never trained on.
-        </p>
-        <p>
-          The range aims to hold the truth 9 times in 10, and that was measured at the last recorded
-          cycle of each of NASA's 100 test engines. It is not a promise for every cycle shown here.
-          These five engines have the longest records, so they are among the longest-lived: early
-          on, their true remaining life is far above anything the network learned to predict, and
-          the range misses. The count under the chart shows how often it held for the engine you
-          are looking at.
-        </p>
-        <p id="scores"></p>
-        <p>
-          A plainer model, gradient-boosted trees on each sensor's last value, mean and slope, beats
-          this network on NASA's FD001 test set (13.5 against 14.6 cycles of error). The project's
-          write-up explains why the network is still the one shown here, and what else did not work.
-        </p>
+      <section class="about" aria-labelledby="about-title">
+        <h2 id="about-title">How it works</h2>
+        <div class="about-grid">
+          <div>
+            <h3>The data</h3>
+            <p>
+              NASA's C-MAPSS data simulates a fleet of turbofan engines flown until they fail, one
+              row of sensor readings per flight (NASA calls a flight a cycle). The test engines' logs
+              stop before failure, and NASA published how many flights each had left.
+            </p>
+          </div>
+          <div>
+            <h3>The model</h3>
+            <p>
+              A one-dimensional convolutional network trained in PyTorch, exported to ONNX and run
+              here with ONNX Runtime Web. The likely range comes from conformal prediction, measured
+              on 15 engines the network never trained on.
+            </p>
+          </div>
+          <div>
+            <h3>How good it is</h3>
+            <p id="scores"></p>
+            <p>
+              The range aims to hold the truth 9 times in 10, measured once per test engine, at its
+              last recorded flight. It is not a promise for every flight shown here.
+            </p>
+            <p>
+              A plainer model, gradient-boosted trees, beats this network on NASA's test engines
+              (13.5 against 14.6 flights of error). The write-up explains why the network is still
+              the one shown, and what else did not work.
+            </p>
+          </div>
+        </div>
         <p class="links">
-          <a id="repo-link" href="https://github.com/">Code, results and write-up</a>
+          <a id="repo-link" href="https://github.com/">Read the code, results and write-up</a>
         </p>
       </section>
     </main>

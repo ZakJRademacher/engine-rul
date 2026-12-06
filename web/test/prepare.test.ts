@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { interval, outOfRangeShare, scaleRows, trueRulAt, windowRows } from "../src/prepare";
+import { inRange, interval, outOfRangeShare, scaleRows, trueRulAt, windowRows } from "../src/prepare";
 import type { Bundle, Engine } from "../src/prepare";
 
 const readings = [[1], [2], [3], [4], [5]];
@@ -48,6 +48,15 @@ describe("interval", () => {
     const cal = { alpha: 0.1, edges: [], low: [null], high: [null] };
     expect(interval(40, cal)).toEqual([0, Infinity]);
   });
+});
+
+it("says whether the range held the truth, counting both ends as inside", () => {
+  expect(inRange(10, 26, 21)).toBe(true);
+  expect(inRange(10, 26, 10)).toBe(true);
+  expect(inRange(10, 26, 26)).toBe(true);
+  expect(inRange(10, 26, 27)).toBe(false);
+  expect(inRange(10, 26, 9)).toBe(false);
+  expect(inRange(0, Infinity, 500)).toBe(true);
 });
 
 it("works out the true cycles left from the answer at the end", () => {

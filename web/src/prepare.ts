@@ -78,6 +78,11 @@ export function interval(pred: number, cal: Bundle["calibrator"]): [number, numb
   return [Math.max(0, pred + low), pred + high];
 }
 
+/** Whether the range [lo, hi] holds the true answer (ends included). */
+export function inRange(lo: number, hi: number, truth: number): boolean {
+  return lo <= truth && truth <= hi;
+}
+
 /** True cycles left at row t (1-based): known because the official answer is at the end. */
 export function trueRulAt(engine: Engine, t: number): number {
   return engine.rul_at_end + (engine.readings.length - t);
