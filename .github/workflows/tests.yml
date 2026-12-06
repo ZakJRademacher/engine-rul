@@ -28,7 +28,7 @@ jobs:
         if: steps.data.outputs.cache-hit != 'true'
         run: |
           mkdir -p data/raw
-          curl -sSfL -o /tmp/CMAPSSData.zip https://data.nasa.gov/docs/legacy/CMAPSSData.zip
+          curl -sSfL --retry 4 --retry-all-errors --retry-delay 15 --connect-timeout 30 -o /tmp/CMAPSSData.zip https://data.nasa.gov/docs/legacy/CMAPSSData.zip
           echo "74bef434a34db25c7bf72e668ea4cd52afe5f2cf8e44367c55a82bfd91a5a34f  /tmp/CMAPSSData.zip" | sha256sum -c -
           unzip -q /tmp/CMAPSSData.zip -d data/raw
       - run: uv sync --frozen
