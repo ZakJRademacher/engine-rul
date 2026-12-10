@@ -49,6 +49,16 @@
             <li><span class="key k-actual" aria-hidden="true"></span>Flights actually left</li>
           </ul>
         </figcaption>
+        <div class="guide" id="guide" role="region" aria-label="How to read this chart">
+          <p class="guide-count" id="guide-count"></p>
+          <p class="guide-text" id="guide-text" aria-live="polite"></p>
+          <div class="guide-nav">
+            <button type="button" class="guide-btn" id="guide-back">Back</button>
+            <button type="button" class="guide-btn primary" id="guide-next">Next</button>
+            <button type="button" class="guide-link" id="guide-skip">Skip the tour</button>
+          </div>
+        </div>
+        <button type="button" class="guide-link reopen" id="guide-open" hidden>How to read this chart</button>
         <div class="player">
           <button type="button" id="play" class="play">
             <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path id="play-icon" d="M2 1 L13 7 L2 13 Z" fill="currentColor"/></svg>

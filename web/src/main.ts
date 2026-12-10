@@ -2,8 +2,8 @@ import "@fontsource/atkinson-hyperlegible-next/latin-400.css";
 import "@fontsource/atkinson-hyperlegible-next/latin-600.css";
 import "@fontsource/atkinson-hyperlegible-next/latin-700.css";
 import "./style.css";
-import { renderSpark, renderTimeline } from "./chart";
-import type { Series } from "./chart";
+import { ALL_LAYERS, renderSpark, renderTimeline } from "./chart";
+import type { Layer, Series, Show } from "./chart";
 import { createSession, predictBatch } from "./infer";
 import { allWindows, inRange, interval, RANGE_LIMIT, trueRulAt } from "./prepare";
 import type { Bundle, Engine } from "./prepare";
@@ -31,6 +31,38 @@ const PLAY_PATH = "M2 1 L13 7 L2 13 Z";
 const PAUSE_PATH = "M2 1 H5.5 V13 H2 Z M8.5 1 H12 V13 H8.5 Z";
 
 type View = { engine: Engine; series: Series; shares: number[] };
+type Step = { layers: Layer[]; focus: Layer[]; text: string };
+
+/** The chart tour: one layer at a time, in words, with this engine's own numbers. */
+function tourSteps({ engine, series }: View): Step[] {
+  const n = series.pred.length;
+  const first = round(series.truth[0]), end = round(series.truth[n - 1]);
+  const lastFlight = engine.cycles[n - 1], lastGuess = round(series.pred[n - 1]);
+  const everything: Layer[] = ["truth", "pred", "band", "cap"];
+  return [
+    { layers: ["truth"], focus: ["truth"], text:
+      `Start with the orange line: the real answer. Read the chart left to right, one flight at a ` +
+      `time. After its first flight, engine ${engine.unit} had ${first} flights left before it would ` +
+      `fail. Every flight uses one up, so the line slopes steadily down. NASA's log stops at flight ` +
+      `${lastFlight}, with ${end} still to go.` },
+    { layers: ["truth", "pred"], focus: ["pred"], text:
+      `The blue line is the model's guess. After every flight it reads the last 30 flights of sensor ` +
+      `data and estimates how many flights are left. The closer blue is to orange, the better the guess.` },
+    { layers: ["truth", "pred", "band"], focus: ["band"], text:
+      `The shaded area is the likely range around each guess. It is meant to contain the real answer ` +
+      `9 times in 10. Wherever the orange line runs through the shading, the range was right.` },
+    engine.subset === "FD001"
+      ? { layers: everything, focus: ["pred", "cap"], text:
+        `Why is the blue line flat at first? While the model was learning, every answer above 125 was ` +
+        `counted as 125, so it never learned to say more. Early on, with hundreds of flights still to ` +
+        `go, it can only say "about 125". Near the end it closes in: its last guess was ${lastGuess}, ` +
+        `and the real answer was ${end}.` }
+      : { layers: everything, focus: ["pred"], text:
+        `This engine flew in conditions the model never saw, so the blue line shoots off the top: its ` +
+        `guesses run into the thousands. The red warning above the chart is how the page tells you ` +
+        `not to trust them.` },
+  ];
+}
 
 async function main() {
   const base = new URL("./", location.href);
@@ -79,7 +111,25 @@ async function main() {
 
   const slider = $("cycle") as HTMLInputElement;
   let current: View | null = null;
+  let step: number | null = 0; // position in the chart tour; null once it is done or skipped
 
+  const shown = (): Show => {
+    if (step === null || !current) return ALL_LAYERS;
+    const s = tourSteps(current)[step];
+    return { layers: new Set(s.layers), focus: s.focus };
+  };
+  const renderGuide = () => {
+    const open = step !== null && current !== null;
+    $("guide").hidden = !open;
+    $("guide-open").hidden = open;
+    $("held").hidden = open; // the caption would jump ahead of the tour
+    if (!open) return;
+    const steps = tourSteps(current!);
+    $("guide-count").textContent = `How to read this chart: step ${step! + 1} of ${steps.length}`;
+    $("guide-text").textContent = steps[step!].text;
+    ($("guide-back") as HTMLButtonElement).disabled = step === 0;
+    $("guide-next").textContent = step === steps.length - 1 ? "Done, show everything" : "Next";
+  };
   const draw = () => {
     if (!current) return;
     const t = Number(slider.value);
@@ -115,7 +165,8 @@ async function main() {
       ? `${ICON_WARN}<span>${Math.round(shares[k] * 100)}% of these readings are unlike anything the model trained on. Don't trust this guess.</span>`
       : `${ICON_OK}<span>These readings look like the engines the model learned from.</span>`;
 
-    renderTimeline($("chart"), series, t, engine.cycles);
+    renderTimeline($("chart"), series, t, engine.cycles, shown());
+    renderGuide();
     SHOWN_SENSORS.forEach(([name, , , unit, d], s) => {
       const j = bundle.features.indexOf(name);
       nows[s].textContent = `${reading(engine.readings[k][j], d)} ${unit}`;
@@ -170,7 +221,25 @@ async function main() {
     next.click();
   });
 
-  slider.addEventListener("input", () => { stop(); draw(); });
+  slider.addEventListener("input", () => { stop(); step = null; draw(); });
+
+  // Tour controls. Using the slider or Play ends the tour and shows everything.
+  const endTour = (focusId: string) => { step = null; draw(); $(focusId).focus(); };
+  $("guide-next").addEventListener("click", () => {
+    if (step === null || !current) return;
+    if (step + 1 < tourSteps(current).length) { step++; draw(); } else endTour("play");
+  });
+  $("guide-back").addEventListener("click", () => {
+    if (step !== null && step > 0) { step--; draw(); }
+  });
+  $("guide-skip").addEventListener("click", () => endTour("play"));
+  $("guide-open").addEventListener("click", () => {
+    stop();
+    step = 0;
+    slider.value = slider.max;
+    draw();
+    $("guide-next").focus();
+  });
 
   // Play: walk through the engine's life one flight at a time.
   const play = $("play") as HTMLButtonElement;
@@ -185,6 +254,7 @@ async function main() {
   }
   play.addEventListener("click", () => {
     if (timer) return stop();
+    step = null;
     if (Number(slider.value) >= Number(slider.max)) slider.value = "1";
     playText.textContent = "Pause";
     playIcon.setAttribute("d", PAUSE_PATH);

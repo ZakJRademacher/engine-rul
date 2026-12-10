@@ -20,6 +20,8 @@
   --on-status: #ffffff;
   --focus: #2563c9;
   --shadow: 0 6px 24px rgba(20, 33, 48, 0.12);
+  --guide-bg: #eef4fc;
+  --guide-rule: #cddcf1;
 }
 @media (prefers-color-scheme: dark) {
   :root {
@@ -40,6 +42,8 @@
     --on-status: #0e151c;
     --focus: #8bbcf6;
     --shadow: 0 6px 24px rgba(0, 0, 0, 0.45);
+    --guide-bg: #142233;
+    --guide-rule: #24405f;
   }
 }
 
@@ -114,6 +118,30 @@ a { color: var(--pred); text-underline-offset: 0.18em; }
 .k-guess { height: 3px; border-radius: 2px; background: var(--pred); }
 .k-actual { height: 3px; border-radius: 2px; background: var(--truth); }
 .k-range { height: 0.8rem; border-radius: 3px; background: var(--pred-band); }
+
+/* The chart tour: a card above the chart that builds it up one layer at a time */
+.guide {
+  margin-top: 1.25rem; padding: 1.1rem 1.3rem 1rem; max-width: 46rem;
+  background: var(--guide-bg); border: 1px solid var(--guide-rule); border-radius: 14px;
+}
+.guide[hidden] { display: none; }
+.guide-count { font-size: 0.92rem; font-weight: 600; color: var(--ink-2); }
+.guide-text { margin-top: 0.35rem; font-size: 1.1rem; line-height: 1.55; min-height: 5.2em; }
+.guide-nav { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; margin-top: 0.9rem; }
+.guide-btn {
+  font: inherit; font-weight: 700; cursor: pointer; padding: 0.5rem 1.1rem; border-radius: 999px;
+  color: var(--ink); background: var(--card); border: 1px solid var(--rule);
+}
+.guide-btn.primary { color: #fff; background: var(--button); border-color: var(--button); }
+.guide-btn:disabled { opacity: 0.45; cursor: default; }
+.guide-link {
+  font: inherit; cursor: pointer; background: none; border: none; padding: 0.4rem 0.3rem;
+  color: var(--pred); text-decoration: underline; text-underline-offset: 0.18em;
+}
+.guide-nav .guide-link { margin-left: auto; }
+.reopen { margin-top: 1rem; font-weight: 600; }
+.reopen[hidden] { display: none; }
+.chart .dim { opacity: 0.22; }
 
 .player { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem 1.25rem; margin-top: 1.25rem; }
 .play {
