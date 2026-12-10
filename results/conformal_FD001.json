@@ -5,6 +5,7 @@
     50,
     100
   ],
+  "ceiling": 100,
   "calibration_truth": "uncapped",
   "per_seed": {
     "0": {
@@ -12,48 +13,45 @@
       "test_nasa": 409.9,
       "covered": 91,
       "n_test": 100,
-      "coverage": 0.91,
       "coverage_95ci": [
         0.838,
         0.952
       ],
-      "above_cap": {
-        "n": 11,
-        "covered": 11
+      "last_flight": {
+        "held": 91,
+        "n": 100
       },
+      "every_flight": {
+        "held": 9482,
+        "n": 10196,
+        "in_reach": {
+          "held": 2554,
+          "n": 3056
+        },
+        "beyond_reach": {
+          "held": 6928,
+          "n": 7140
+        }
+      },
+      "ceiling": 100,
       "bands": [
         {
           "band": "<50",
           "n_test": 32,
           "covered": 27,
-          "mean_width": 16.5,
-          "offsets": [
-            -8.1,
-            8.4
-          ],
-          "n_calib_windows": 721
+          "mean_width": 16.5
         },
         {
           "band": "50-100",
           "n_test": 22,
           "covered": 20,
-          "mean_width": 64.4,
-          "offsets": [
-            -32.8,
-            31.5
-          ],
-          "n_calib_windows": 667
+          "mean_width": 64.4
         },
         {
           "band": ">=100",
           "n_test": 46,
           "covered": 44,
-          "mean_width": 103.7,
-          "offsets": [
-            -29.4,
-            74.3
-          ],
-          "n_calib_windows": 1078
+          "mean_width": 103.7
         }
       ],
       "epochs": 35
@@ -63,48 +61,45 @@
       "test_nasa": 370.5,
       "covered": 90,
       "n_test": 100,
-      "coverage": 0.9,
       "coverage_95ci": [
         0.826,
         0.945
       ],
-      "above_cap": {
-        "n": 11,
-        "covered": 10
+      "last_flight": {
+        "held": 90,
+        "n": 100
       },
+      "every_flight": {
+        "held": 9359,
+        "n": 10196,
+        "in_reach": {
+          "held": 2607,
+          "n": 3156
+        },
+        "beyond_reach": {
+          "held": 6752,
+          "n": 7040
+        }
+      },
+      "ceiling": 100,
       "bands": [
         {
           "band": "<50",
           "n_test": 31,
           "covered": 27,
-          "mean_width": 20.5,
-          "offsets": [
-            -8.5,
-            12.1
-          ],
-          "n_calib_windows": 705
+          "mean_width": 20.5
         },
         {
           "band": "50-100",
           "n_test": 29,
           "covered": 26,
-          "mean_width": 59.9,
-          "offsets": [
-            -26.9,
-            33.0
-          ],
-          "n_calib_windows": 756
+          "mean_width": 59.9
         },
         {
           "band": ">=100",
           "n_test": 40,
           "covered": 37,
-          "mean_width": 124.0,
-          "offsets": [
-            -24.9,
-            99.1
-          ],
-          "n_calib_windows": 1237
+          "mean_width": 124.0
         }
       ],
       "epochs": 57
@@ -114,48 +109,45 @@
       "test_nasa": 345.8,
       "covered": 92,
       "n_test": 100,
-      "coverage": 0.92,
       "coverage_95ci": [
         0.85,
         0.959
       ],
-      "above_cap": {
-        "n": 11,
-        "covered": 11
+      "last_flight": {
+        "held": 92,
+        "n": 100
       },
+      "every_flight": {
+        "held": 9604,
+        "n": 10196,
+        "in_reach": {
+          "held": 2806,
+          "n": 3262
+        },
+        "beyond_reach": {
+          "held": 6798,
+          "n": 6934
+        }
+      },
+      "ceiling": 100,
       "bands": [
         {
           "band": "<50",
           "n_test": 34,
           "covered": 29,
-          "mean_width": 22.7,
-          "offsets": [
-            -7.4,
-            15.3
-          ],
-          "n_calib_windows": 814
+          "mean_width": 22.7
         },
         {
           "band": "50-100",
           "n_test": 26,
           "covered": 24,
-          "mean_width": 69.7,
-          "offsets": [
-            -25.3,
-            44.5
-          ],
-          "n_calib_windows": 694
+          "mean_width": 69.7
         },
         {
           "band": ">=100",
           "n_test": 40,
           "covered": 39,
-          "mean_width": 140.3,
-          "offsets": [
-            -32.1,
-            108.2
-          ],
-          "n_calib_windows": 1234
+          "mean_width": 140.3
         }
       ],
       "epochs": 39

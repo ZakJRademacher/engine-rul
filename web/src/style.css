@@ -71,6 +71,7 @@ a { color: var(--pred); text-underline-offset: 0.18em; }
 /* Engine picker */
 .pick { margin-top: 2.5rem; }
 .pick-title { font-size: 1rem; font-weight: 600; color: var(--ink-2); margin-bottom: 0.65rem; }
+.pick-note { margin-top: 0.6rem; max-width: 62ch; color: var(--ink-2); font-size: 0.95rem; }
 .engines { display: grid; grid-template-columns: repeat(auto-fill, minmax(7.5rem, 1fr)); gap: 0.6rem; }
 .engines button {
   font: inherit; color: var(--ink); text-align: left; cursor: pointer;
@@ -126,6 +127,7 @@ a { color: var(--pred); text-underline-offset: 0.18em; }
 .k-guess { height: 3px; border-radius: 2px; background: var(--pred); }
 .k-actual { height: 3px; border-radius: 2px; background: var(--truth); }
 .k-range { height: 0.8rem; border-radius: 3px; background: var(--pred-band); }
+.k-floor { height: 0; border-top: 2px dashed var(--pred); }
 
 .player { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem 1.25rem; margin-top: 1.25rem; }
 .play {
@@ -147,8 +149,10 @@ a { color: var(--pred); text-underline-offset: 0.18em; }
 .axis-title { fill: var(--ink-2); font-size: 13px; font-weight: 600; }
 .note { fill: var(--ink-3); font-size: 13px; paint-order: stroke; stroke: var(--surface); stroke-width: 4px; stroke-linejoin: round; }
 .note.strong { fill: var(--ink); font-weight: 600; font-size: 13.5px; }
-.cap-line { stroke: var(--ink-3); stroke-width: 1; stroke-dasharray: 2 4; }
 .band { fill: var(--pred-band); }
+.band-open { fill: var(--pred-band); opacity: 0.3; }
+.floor-line { fill: none; stroke: var(--pred); stroke-width: 2; stroke-dasharray: 5 4; stroke-linejoin: round; }
+.no-data { fill: var(--grid); opacity: 0.6; }
 .pred-line, .truth-line, .truth-ghost { fill: none; stroke-width: 2.25; stroke-linejoin: round; stroke-linecap: round; }
 .pred-line { stroke: var(--pred); }
 .truth-line { stroke: var(--truth); }
@@ -215,7 +219,8 @@ a { color: var(--pred); text-underline-offset: 0.18em; }
   .stat.hero { border-bottom: none; }
 }
 @media (forced-colors: active) {
-  .band { fill: Highlight; opacity: 0.3; }
+  .band, .band-open { fill: Highlight; opacity: 0.3; }
+  .floor-line { stroke: Highlight; }
   .pred-line, .truth-line { stroke: CanvasText; }
   .truth-line { stroke-dasharray: 6 4; }
 }

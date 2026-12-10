@@ -114,58 +114,98 @@ def split_three_ways(units, seed: int = 0, val_fraction: float = 0.2, n_calib: i
     return train, val, calib
 
 
-BANDS = (50, 100)
+BANDS = (50, 100)   # for reporting coverage by size of guess
+CEILING = 100       # at or above this guess, only the low end of the range is shown
+
+
+def held(lo: np.ndarray, hi: np.ndarray, pred: np.ndarray, true: np.ndarray) -> np.ndarray:
+    """Whether what the page shows held the truth: the full range below the ceiling,
+    only "at least lo" at or above it (the model can't see further than its training cap)."""
+    beyond = np.asarray(pred) >= CEILING
+    return np.where(beyond, true >= lo, (true >= lo) & (true <= hi))
+
+
+def evaluate(predict_fn, cal, scaler, test_df, true_rul) -> dict:
+    """Test scores at each engine's last logged flight AND at every flight from the 30th."""
+    import pandas as pd   # training-only dependency: the serving image imports this module
+
+    from engine_rul.data import last_windows, make_windows
+    from engine_rul.metrics import nasa_score, rmse
+
+    scaled = scaler.transform(test_df)
+    X_last, units = last_windows(scaled)
+    y_last = true_rul.loc[units].to_numpy(np.float64)
+    p_last = predict_fn(X_last)
+    lo, hi = cal.interval(p_last)
+    strict = (y_last >= lo) & (y_last <= hi)
+    shown = held(lo, hi, p_last, y_last)
+
+    # Truth at every flight follows from NASA's answer at the last one.
+    last_cycle = test_df.groupby("unit")["cycle"].transform("max")
+    truth_all = true_rul.loc[test_df["unit"]].to_numpy() + (last_cycle - test_df["cycle"]).to_numpy()
+    X_all, y_all, _ = make_windows(scaled, pd.Series(truth_all, index=test_df.index))
+    y_all = y_all.astype(np.float64)
+    p_all = predict_fn(X_all)
+    lo_a, hi_a = cal.interval(p_all)
+    shown_a = held(lo_a, hi_a, p_all, y_all)
+    beyond = p_all >= CEILING
+    return {
+        "test_rmse": round(rmse(p_last, y_last), 2),
+        "test_nasa": round(nasa_score(p_last, y_last), 1),
+        "covered": int(strict.sum()), "n_test": len(y_last),
+        "coverage_95ci": [round(v, 3) for v in wilson_interval(int(strict.sum()), len(y_last))],
+        "last_flight": {"held": int(shown.sum()), "n": len(y_last)},
+        "every_flight": {"held": int(shown_a.sum()), "n": len(y_all),
+                         "in_reach": {"held": int(shown_a[~beyond].sum()), "n": int((~beyond).sum())},
+                         "beyond_reach": {"held": int(shown_a[beyond].sum()), "n": int(beyond.sum())}},
+        "ceiling": CEILING,
+        "bands": [{"band": name, "n_test": int((b == k).sum()), "covered": int(strict[b == k].sum()),
+                   "mean_width": round(float((hi - lo)[b == k].mean()), 1) if (b == k).any() else None}
+                  for b in [np.searchsorted(BANDS, p_last, side="right")]
+                  for k, name in enumerate(("<50", "50-100", ">=100"))],
+    }
+
+
+def calibrate(predict_fn, X_cal, y_cal, alpha: float = 0.1) -> BinnedConformal:
+    """Range offsets per band of guess, from the calibration engines."""
+    return BinnedConformal(alpha, BANDS).fit(predict_fn(X_cal), y_cal)
+
+
+def calibration_set(train_df, scaler, seed: int):
+    """Uncapped calibration windows for a seed's engine split: what maintenance cares about."""
+    from engine_rul.data import add_rul_labels, make_windows
+
+    uncapped = add_rul_labels(train_df, cap=10**9)
+    _, _, cal_u = split_three_ways(train_df["unit"].to_numpy(), seed)
+    scaled = scaler.transform(train_df)
+    pick = scaled["unit"].isin(cal_u)
+    X_cal, y_cal, _ = make_windows(scaled[pick], uncapped[pick])
+    return X_cal, y_cal
 
 
 def run_seed(subset: str, seed: int, alpha: float = 0.1) -> tuple[dict, dict]:
-    from engine_rul.data import (MinMaxScaler, add_rul_labels, last_windows, load_subset,
-                                 make_windows)
-    from engine_rul.metrics import nasa_score, rmse
+    from engine_rul.data import MinMaxScaler, add_rul_labels, load_subset, make_windows
     from engine_rul.train import TrainConfig, fit, predict
 
     train_df, test_df, true_rul = load_subset(subset, ROOT / "data" / "raw")
     capped = add_rul_labels(train_df)                 # what the model learns
-    uncapped = add_rul_labels(train_df, cap=10**9)    # what maintenance cares about
-    tr_u, val_u, cal_u = split_three_ways(train_df["unit"].to_numpy(), seed)
+    tr_u, val_u, _ = split_three_ways(train_df["unit"].to_numpy(), seed)
 
     scaler = MinMaxScaler().fit(train_df[train_df["unit"].isin(tr_u)])
     scaled = scaler.transform(train_df)
     pick = lambda units: scaled["unit"].isin(units)
     X_tr, y_tr, _ = make_windows(scaled[pick(tr_u)], capped[pick(tr_u)])
     X_val, y_val, _ = make_windows(scaled[pick(val_u)], capped[pick(val_u)])
-    X_cal, y_cal, _ = make_windows(scaled[pick(cal_u)], uncapped[pick(cal_u)])
-    X_te, te_units = last_windows(scaler.transform(test_df))
-    y_te = true_rul.loc[te_units].to_numpy(np.float64)
 
     # CNN with the settings kept by the tuning rule (v2).
     cfg = TrainConfig(model="cnn", seed=seed, epochs=200, patience=25, lr_patience=5)
     model, history = fit(X_tr, y_tr, X_val, y_val, cfg)
 
-    cal = BinnedConformal(alpha, BANDS).fit(predict(model, X_cal), y_cal)
-    pred = predict(model, X_te)
-    lo, hi = cal.interval(pred)
-    inside = (y_te >= lo) & (y_te <= hi)
-    band = cal._bin(pred)
-    above_cap = y_te > 125
-
-    result = {
-        "test_rmse": round(rmse(pred, y_te), 2),
-        "test_nasa": round(nasa_score(pred, y_te), 1),
-        "covered": int(inside.sum()), "n_test": len(y_te),
-        "coverage": round(float(inside.mean()), 3),
-        "coverage_95ci": [round(v, 3) for v in wilson_interval(int(inside.sum()), len(y_te))],
-        "above_cap": {"n": int(above_cap.sum()), "covered": int(inside[above_cap].sum())},
-        "bands": [{"band": name, "n_test": int((band == b).sum()),
-                   "covered": int(inside[band == b].sum()),
-                   "mean_width": round(float((hi - lo)[band == b].mean()), 1)
-                   if (band == b).any() else None,
-                   "offsets": [round(cal.low_[b], 1), round(cal.high_[b], 1)],
-                   "n_calib_windows": cal.counts_[b]}
-                  for b, name in enumerate(("<50", "50-100", ">=100"))],
-        "epochs": len(history["val_rmse"]),
-    }
+    predict_fn = lambda X: predict(model, X)
+    cal = calibrate(predict_fn, *calibration_set(train_df, scaler, seed), alpha)
+    result = evaluate(predict_fn, cal, scaler, test_df, true_rul)
+    result["epochs"] = len(history["val_rmse"])
     return result, {"model": model, "scaler": scaler, "calibrator": cal, "train_units": tr_u}
-
 
 def main() -> None:
     parser = argparse.ArgumentParser()
@@ -180,14 +220,17 @@ def main() -> None:
         r = per_seed[seed]
         print(f"seed {seed}: covered {r['covered']}/{r['n_test']}"
               f" (95% CI {r['coverage_95ci'][0]:.2f}-{r['coverage_95ci'][1]:.2f}),"
-              f" above cap {r['above_cap']['covered']}/{r['above_cap']['n']},"
+              f" every flight {r['every_flight']['held']}/{r['every_flight']['n']},"
               f" widths {[b['mean_width'] for b in r['bands']]}", flush=True)
     covered = sum(r["covered"] for r in per_seed.values())
     total = sum(r["n_test"] for r in per_seed.values())
     print(f"overall: {covered}/{total} = {covered / total:.3f} (target {1 - args.alpha:.2f})")
+    every = sum(r["every_flight"]["held"] for r in per_seed.values())
+    n_every = sum(r["every_flight"]["n"] for r in per_seed.values())
+    print(f"every flight (page's claim): {every}/{n_every} = {every / n_every:.3f}")
 
     out = ROOT / "results" / f"conformal_{args.subset}.json"
-    out.write_text(json.dumps({"subset": args.subset, "alpha": args.alpha, "bands": BANDS,
+    out.write_text(json.dumps({"subset": args.subset, "alpha": args.alpha, "bands": BANDS, "ceiling": CEILING,
                                "calibration_truth": "uncapped", "per_seed": per_seed},
                               indent=2, allow_nan=False), encoding="utf-8")
     print(f"wrote {out.relative_to(ROOT).as_posix()}")

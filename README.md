@@ -1,13 +1,13 @@
 # Engine RUL
 
-![The demo on engine 49 at its last logged flight: the model expects 18 more flights, likely 10 to 26, and it actually had 21 left. A line shows the engine's life: flown to flight 303, expected to fail around flight 321, really failed at flight 324. Below, the forecast failure flight over the engine's life closes in on the real one](docs/screenshot.jpg)
+![The demo on engine 86, a typical engine, at its last logged flight (110): failure is further off than the model can see, so it says only 'not before flight 196' (86 or more flights left), and it held: the engine failed at flight 199. A line shows its life so far against those two points. Below, the dashed 'not before' line over the engine's life, with a range around a guess where failure came within reach](docs/screenshot.jpg)
 
 **Live demo:** https://zakjrademacher.github.io/engine-rul/ (the model runs in your browser)
 
 How many more flights will this jet engine make before it fails? This project predicts an
-engine's **remaining useful life** (RUL) from its sensor log, gives a **range** meant to hold
-the true answer 9 times in 10, and **warns** when the readings look unlike anything it was
-trained on.
+engine's **remaining useful life** (RUL) from its sensor log, gives a **range** around the
+guess, says only "not before flight N" when failure is further off than it learned to see, and
+**warns** when the readings look unlike anything it was trained on.
 
 - A 1D convolutional network in **PyTorch**, compared honestly with simpler models.
 - Every training run tracked in **MLflow**; benchmark results averaged over 3 seeds.
@@ -72,11 +72,28 @@ engines costs a little accuracy: this model's test RMSE is 14.85 on average inst
 The calibration engines were training engines in the earlier tuning runs, so the training
 settings were chosen with them in view; the models calibrated here never trained on them.
 
-**What 90% means here.** Coverage is measured once per test engine, at its last recorded
-cycle. It does not hold for every cycle of an engine's life. Across the full histories of the
-five engines in the demo, the range held the truth at 477 of 1,230 cycles (39%). Those engines
-were picked for having the longest records, so early on their true remaining life is far above
-the 125-cycle cap the network learned, and it predicts too little.
+**What the demo claims, and how often it held.** The coverage above is measured once per test
+engine, at its last logged cycle. The demo replays every cycle, so it is scored the same way:
+the served model (seed 0) at every cycle from the 30th, on all 100 FD001 test engines.
+
+| What the page shows | When | Held the truth |
+|---|---|---|
+| A range around a guess | the guess is under 100 cycles | 2,554 / 3,056 (84%) |
+| "Not before cycle N" only | the guess is 100 or more | 6,928 / 7,140 (97%) |
+| At the last logged cycle | either | 91 / 100 |
+
+Training answers were capped at 125 cycles left, so the network never says much more than 125.
+When its guess reaches 100, failure is often much further off, and a point guess there would be
+a lower bound passed off as a forecast; the page shows only the low end instead. Before the
+30th cycle there is less than one window of data, so the page shows no guess. Consecutive
+cycles of one engine overlap almost entirely, so these counts overstate how much independent
+evidence there is.
+
+The demo shows five test engines picked by a rule fixed in advance: among engines with at least
+100 logged cycles, the ones whose lifespans sit nearest the 10th, 30th, 50th, 70th and 90th
+percentile of all 100 test engines, plus one FD002 engine for the drift warning. It opens on
+the middle one. An earlier version showed the five longest records, the least typical engines,
+and opened on its best moment.
 
 ### Drift (the FD001 model on other subsets)
 
@@ -124,6 +141,8 @@ uv run python -m engine_rul.baseline                  # trees and linear model, 
 uv run python -m engine_rul.train --models cnn lstm   # networks, logged to mlflow.db
 uv run python -m engine_rul.uncertainty               # ranges and their coverage
 uv run python -m engine_rul.export                    # artifacts/model.onnx + bundle.json
+uv run python -m engine_rul.rescore                   # the served model's claims, every cycle
+uv run python -m engine_rul.demo_data                 # the demo's engines, by a fixed rule
 uv run python -m engine_rul.drift                     # drift on FD001-FD004
 uv run uvicorn engine_rul.service:app                 # API at http://localhost:8000/docs
 ```
@@ -136,7 +155,8 @@ docker run -p 8000:8000 engine-rul
 ```
 
 `POST /predict` takes one object per flight cycle (sensor name → reading, oldest first) and
-returns `rul`, `low`, `high`, and a `warning` when the readings look unfamiliar.
+returns `rul`, `low`, `high`, `beyond_reach` (true when `rul` is 100 or more, so only `low`
+means anything), and a `warning` when the readings look unfamiliar.
 
 The demo page: `npm --prefix web install`, then `npm --prefix web test -- --run` and
 `npm --prefix web run dev`.
@@ -146,7 +166,7 @@ The demo page: `npm --prefix web install`, then `npm --prefix web test -- --run`
 - Only FD001 is used for training; the other subsets serve as drift tests.
 - The Docker image is built in CI, not run against real traffic.
 - The 90% ranges fall short near failure (86%), and their guarantee is approximate because calibration windows are correlated.
-- Range coverage is measured at each test engine's last cycle only; across whole engine histories it is much lower (39% on the demo engines).
+- Replayed at every cycle, the full range held 84% of the time, under its 90% target; overlapping cycles make that figure less certain than its count suggests.
 - The fleet drift check raises a false alarm on FD001's own test set (see above).
 - Results come from NASA's simulation, not real engines.
 

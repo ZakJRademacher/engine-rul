@@ -18,7 +18,7 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
 from engine_rul.drift import RANGE_LIMIT, out_of_range_share
-from engine_rul.uncertainty import BinnedConformal
+from engine_rul.uncertainty import CEILING, BinnedConformal
 
 DEFAULT_ARTIFACTS = Path(__file__).resolve().parents[2] / "artifacts"
 # 1,000 cycles of all 21 sensors is about 350 KB of JSON; only the last 30 are used.
@@ -38,6 +38,9 @@ class PredictResponse(BaseModel):
     rul: float = Field(description="Predicted cycles left before failure")
     low: float = Field(description="Lower end of the range")
     high: float = Field(description="Upper end of the range")
+    beyond_reach: bool = Field(
+        description="True when the unrounded guess is at or above 100 (training answers stopped at 125), "
+                    "so only `low` (at least this many cycles) is meaningful")
     range_target: float = Field(description="Share of engines the range is meant to hold")
     cycles_used: int
     padded: bool = Field(description="True if fewer cycles than the window were sent")
@@ -89,7 +92,7 @@ class Predictor:
         rul = max(raw, 0.0)
         low, high = self.calibrator.interval(np.array([rul]))
         return PredictResponse(rul=round(rul, 2), low=round(float(low[0]), 2),
-                               high=round(float(high[0]), 2),
+                               high=round(float(high[0]), 2), beyond_reach=rul >= CEILING,
                                range_target=1 - self.calibrator.alpha, cycles_used=used,
                                padded=padded, model_version=self.version,
                                out_of_range_share=round(share, 3), warning=warning)

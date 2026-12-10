@@ -9,8 +9,15 @@ export type Bundle = {
   scaler: { features: string[]; min: number[]; span: number[] };
   // null = unbounded (a band had too few calibration points); JSON has no infinity.
   calibrator: { alpha: number; edges: number[]; low: (number | null)[]; high: (number | null)[] };
-  test: { test_rmse: number; test_nasa: number; covered: number; n_test: number };
+  test: {
+    test_rmse: number; test_nasa: number; covered: number; n_test: number;
+    last_flight: Count;
+    every_flight: Count & { in_reach: Count; beyond_reach: Count };
+    ceiling: number; // at or above this guess, only the low end of the range is shown
+  };
 };
+
+export type Count = { held: number; n: number };
 
 export type Engine = {
   id: string;
@@ -19,6 +26,7 @@ export type Engine = {
   cycles: number[];
   rul_at_end: number;
   readings: number[][]; // [cycle][feature], raw values
+  life_percentile?: number; // where its lifespan sits among the 100 test engines
 };
 
 export const RANGE_MARGIN = 0.1;
@@ -87,6 +95,17 @@ export function toFailureFlight(flight: number, left: number): number {
 export function failsAt(engine: Engine): number {
   return engine.cycles[engine.cycles.length - 1] + engine.rul_at_end;
 }
+
+/** Whether what the page shows held the truth: the full range below the ceiling,
+ *  only "at least lo" at or above it (same rule as the Python scoring). */
+export function heldShown(lo: number, hi: number, pred: number, truth: number, ceiling: number): boolean {
+  return pred >= ceiling ? truth >= lo : inRange(lo, hi, truth);
+}
+
+/** Range ends as whole flights, rounded inward: a whole-number truth is inside the
+ *  rounded range exactly when it is inside the real one, so text and verdict agree. */
+export const lowEnd = (v: number): number => Math.ceil(v - 1e-9);
+export const highEnd = (v: number): number => Math.floor(v + 1e-9);
 
 /** Whether the range [lo, hi] holds the true answer (ends included). */
 export function inRange(lo: number, hi: number, truth: number): boolean {

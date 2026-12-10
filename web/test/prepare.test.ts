@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
-import { failsAt, inRange, interval, outOfRangeShare, scaleRows, toFailureFlight, trueRulAt, windowRows } from "../src/prepare";
+import { failsAt, heldShown, highEnd, inRange, lowEnd, interval, outOfRangeShare, scaleRows, toFailureFlight, trueRulAt, windowRows } from "../src/prepare";
 import type { Bundle, Engine } from "../src/prepare";
 
 const readings = [[1], [2], [3], [4], [5]];
@@ -72,7 +72,7 @@ describe("failure flight", () => {
   it("stays the same at every flight of every demo engine, so the real failure is one fixed point", () => {
     const { engines } = JSON.parse(
       readFileSync(new URL("../public/demo/engines.json", import.meta.url), "utf8")) as { engines: Engine[] };
-    expect(failsAt(engines.find((e) => e.id === "FD001-49")!)).toBe(324);
+    expect(failsAt(engines.find((e) => e.id === "FD001-86")!)).toBe(199); // 110 logged + 89 left
     for (const engine of engines) {
       engine.cycles.forEach((flight, k) =>
         expect(toFailureFlight(flight, trueRulAt(engine, k + 1))).toBe(failsAt(engine)));
@@ -92,4 +92,27 @@ it("compares at float32 precision, like the Python service", () => {
   expect(outOfRangeShare([[1.1], [-0.1], [1.0999]])).toBe(0);
   expect(outOfRangeShare([[1.1000001]])).toBe(1);
   expect(outOfRangeShare([[-0.1000001]])).toBe(1);
+});
+
+describe("what the page claims", () => {
+  it("checks the full range below the ceiling and only the low end at or above it", () => {
+    // same cases as the Python test: guess 30, range 20-40, truth 45 -> miss;
+    // guess 120 (beyond 100), "at least 90", truth 300 -> held; truth 80 -> miss
+    expect(heldShown(20, 40, 30, 45, 100)).toBe(false);
+    expect(heldShown(90, 200, 120, 300, 100)).toBe(true);
+    expect(heldShown(90, 200, 120, 80, 100)).toBe(false);
+    expect(heldShown(90, 200, 100, 300, 100)).toBe(true); // 100 itself is beyond
+  });
+});
+describe("rounding the range for display", () => {
+  it("rounds the low end up and the high end down, so whole-flight answers keep their verdict", () => {
+    // bound 218.43: truth 218 is a miss, and "not before 219" says so too
+    expect(lowEnd(218.43)).toBe(219);
+    expect(highEnd(26.8)).toBe(26);
+    expect(lowEnd(10)).toBe(10);
+    expect(highEnd(26)).toBe(26);
+    for (const [lo, hi, truth] of [[218.43, 300, 218], [9.2, 26.8, 27], [9.2, 26.8, 10]]) {
+      expect(inRange(lowEnd(lo), highEnd(hi), truth)).toBe(inRange(lo, hi, truth));
+    }
+  });
 });

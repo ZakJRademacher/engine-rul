@@ -20,6 +20,7 @@
       <section class="pick" aria-labelledby="pick-title">
         <h2 id="pick-title" class="pick-title">Pick an engine</h2>
         <div class="engines" id="engines" role="radiogroup" aria-labelledby="pick-title"></div>
+        <p class="pick-note">Five test engines spread from short lives to long ones, chosen by a fixed rule rather than by how well the model did, plus one flown in conditions the model never saw.</p>
       </section>
 
       <section class="answer" aria-label="The model's guess">
@@ -32,7 +33,7 @@
           <div class="stat">
             <p class="stat-label">Likely range</p>
             <p class="stat-value" id="likely">–</p>
-            <p class="stat-note">Aims to hold the truth 9 times in 10</p>
+            <p class="stat-note" id="likely-note"></p>
           </div>
           <div class="stat">
             <p class="stat-label">What really happened</p>
@@ -62,6 +63,7 @@
           <ul class="legend">
             <li><span class="key k-guess" aria-hidden="true"></span>Model's forecast</li>
             <li><span class="key k-range" aria-hidden="true"></span>Likely range</li>
+            <li><span class="key k-floor" aria-hidden="true"></span>Not before</li>
             <li><span class="key k-actual" aria-hidden="true"></span>Actual failure</li>
           </ul>
         </figcaption>

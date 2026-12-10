@@ -5,8 +5,8 @@ import "./style.css";
 import { renderForecast, renderLife, renderSpark } from "./chart";
 import type { Forecast } from "./chart";
 import { createSession, predictBatch } from "./infer";
-import { allWindows, failsAt, inRange, interval, RANGE_LIMIT, toFailureFlight, trueRulAt } from "./prepare";
-import type { Bundle, Engine } from "./prepare";
+import { allWindows, failsAt, heldShown, highEnd, interval, lowEnd, RANGE_LIMIT, toFailureFlight, trueRulAt } from "./prepare";
+import type { Bundle, Count, Engine } from "./prepare";
 
 const REPO_URL = "https://github.com/ZakJRademacher/engine-rul";
 
@@ -21,6 +21,9 @@ const SHOWN_SENSORS: [string, string, string, string, number][] = [
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const round = (v: number) => (v >= 1000 ? Math.round(v).toLocaleString("en") : String(Math.round(v)));
 const flights = (v: number) => (Math.round(v) === 1 ? "flight" : "flights");
+const roundUp = (v: number) => round(lowEnd(v));   // range ends, rounded inward
+const roundDown = (v: number) => round(highEnd(v));
+const pct = (c: Count) => `${Math.round((100 * c.held) / c.n)}%`;
 const reading = (v: number, d: number) =>
   v.toLocaleString("en", { minimumFractionDigits: d, maximumFractionDigits: d });
 
@@ -41,15 +44,20 @@ async function main() {
   const base = new URL("./", location.href);
   const [bundle, data] = await Promise.all([
     fetch(new URL("model/bundle.json", base)).then((r) => r.json() as Promise<Bundle>),
-    fetch(new URL("demo/engines.json", base)).then((r) => r.json() as Promise<{ engines: Engine[] }>),
+    fetch(new URL("demo/engines.json", base)).then((r) => r.json() as Promise<{ opening: string; engines: Engine[] }>),
   ]);
   const session = await createSession(new URL("model/model.onnx", base).href);
 
   ($("repo-link") as HTMLAnchorElement).href = REPO_URL;
+  const T = bundle.test;
+  const ceiling = T.ceiling;
+  const first = bundle.window; // the model reads this many flights at a time
   $("scores").textContent =
-    `On NASA's 100 test engines, this network's typical error is ${bundle.test.test_rmse} flights ` +
-    `(root mean squared). At each engine's last recorded flight, the likely range held the true ` +
-    `answer for ${bundle.test.covered} of ${bundle.test.n_test} engines.`;
+    `On NASA's 100 test engines, this network's typical error is ${T.test_rmse} flights ` +
+    `(root mean squared), measured at each engine's last logged flight, where the likely range ` +
+    `held the true answer for ${T.last_flight.held} of ${T.last_flight.n} engines. Replayed at ` +
+    `every flight from the ${first}th, as on this page, the full range held ${pct(T.every_flight.in_reach)} ` +
+    `of the time, and "not before" held ${pct(T.every_flight.beyond_reach)}.`;
 
   const cache = new Map<string, Promise<View>>();
   const viewFor = (engine: Engine) => {
@@ -62,8 +70,9 @@ async function main() {
         const lo = ranges.map((r) => r[0]), hi = ranges.map((r) => r[1]);
         const truth = pred.map((_, k) => trueRulAt(engine, k + 1));
         const at = (vals: number[]) => vals.map((v, k) => toFailureFlight(engine.cycles[k], v));
+        const beyond = pred.map((p) => p >= ceiling);
         return { engine, shares, actual: failsAt(engine), pred, lo, hi, truth,
-          forecast: { guess: at(pred), lo: at(lo), hi: at(hi) } };
+          forecast: { guess: at(pred), lo: at(lo), hi: at(hi), beyond } };
       })();
       cache.set(engine.id, v);
     }
@@ -98,27 +107,35 @@ async function main() {
     const [pred, lo, hi, truth] = [v.pred[k], v.lo[k], v.hi[k], v.truth[k]];
     const last = engine.cycles[engine.cycles.length - 1];
     $("cycle-text").textContent = `Flight ${flight} of ${last}`;
-    $("lead").textContent = `After flight ${flight}, the model expects`;
-    $("pred").textContent = round(pred);
-    $("unit").textContent = `more ${flights(pred)}`;
-    $("pred-note").textContent = `So failure around flight ${round(forecast.guess[k])}`;
-    $("likely").textContent = Number.isFinite(hi) ? `${round(lo)} to ${round(hi)} more` : `at least ${round(lo)} more`;
+    const beyond = forecast.beyond[k];
+    $("lead").textContent = beyond ? `After flight ${flight}, the model can only say` : `After flight ${flight}, the model expects`;
+    $("pred").textContent = beyond ? `${roundUp(lo)}+` : round(pred);
+    $("unit").textContent = beyond ? "more flights" : `more ${flights(pred)}`;
+    $("pred-note").textContent = beyond
+      ? `Too far off to call: not before flight ${roundUp(forecast.lo[k])}`
+      : `So failure around flight ${round(forecast.guess[k])}`;
+    $("likely").textContent = beyond || !Number.isFinite(hi) ? `at least ${roundUp(lo)} more` : `${roundUp(lo)} to ${roundDown(hi)} more`;
+    $("likely-note").textContent = engine.subset !== "FD001" ? "No hit rate: measured only in familiar conditions" : beyond
+      ? `"At least" held at ${pct(T.every_flight.beyond_reach)} of test flights`
+      : `Held the truth at ${pct(T.every_flight.in_reach)} of test flights`;
     $("actual").textContent = `${round(truth)} ${flights(truth)} left`;
     $("actual-note").textContent = `It failed at flight ${v.actual}`;
-    const ok = inRange(lo, hi, truth);
+    const ok = heldShown(lo, hi, pred, truth, ceiling);
     const verdict = $("verdict");
     verdict.className = `stat-note verdict ${ok ? "ok" : "miss"}`;
-    verdict.innerHTML = `${ok ? ICON_OK : ICON_MISS}<span>${ok ? "Inside" : "Outside"} the likely range</span>`;
+    verdict.innerHTML = `${ok ? ICON_OK : ICON_MISS}<span>${beyond
+      ? (ok ? "At least that many: held" : "Fewer than that: missed")
+      : (ok ? "Inside the likely range" : "Outside the likely range")}</span>`;
 
     let held = 0;
-    for (let i = 0; i <= k; i++) if (inRange(v.lo[i], v.hi[i], v.truth[i])) held++;
+    for (let i = first - 1; i <= k; i++) if (heldShown(v.lo[i], v.hi[i], v.pred[i], v.truth[i], ceiling)) held++;
     $("held").textContent = (engine.subset === "FD001"
-      ? "Early on, the real failure is more than 125 flights away, further than the model learned to " +
-        "see, so its forecast rides the dotted line. Once failure comes within reach, the forecast " +
-        "settles near the real one. "
+      ? `While failure is far off, the model can only say "not before" (the shaded region): its ` +
+        `training answers stopped at 125 flights left, so it never learned to count further. Once ` +
+        `its guess drops under ${ceiling}, it gives a forecast and a likely range. `
       : "This engine flew in conditions the model never saw, so its forecasts are wildly off; the " +
         "warning above is how the page says not to trust them. ") +
-      `So far the likely range held the real failure at ${held} of ${t} flights.`;
+      `From flight ${first} to now, what it said held at ${held} of ${t - first + 1} flights.`;
 
     const status = $("status");
     const warned = shares[k] > RANGE_LIMIT;
@@ -127,8 +144,9 @@ async function main() {
       ? `${ICON_WARN}<span>${Math.round(shares[k] * 100)}% of these readings are unlike anything the model trained on. Don't trust this guess.</span>`
       : `${ICON_OK}<span>These readings look like the engines the model learned from.</span>`;
 
-    renderLife($("life"), { now: flight, guess: forecast.guess[k], lo: forecast.lo[k], hi: forecast.hi[k], actual: v.actual });
-    renderForecast($("chart"), forecast, v.actual, t, engine.cycles);
+    renderLife($("life"), { now: flight, guess: forecast.guess[k], lo: forecast.lo[k], hi: forecast.hi[k],
+      actual: v.actual, beyond });
+    renderForecast($("chart"), forecast, v.actual, t, engine.cycles, first);
     SHOWN_SENSORS.forEach(([name, , , unit, d], s) => {
       const j = bundle.features.indexOf(name);
       nows[s].textContent = `${reading(engine.readings[k][j], d)} ${unit}`;
@@ -139,10 +157,14 @@ async function main() {
   const renderTable = (v: View) => {
     const rows = v.engine.cycles
       .map((c, k) => ({ c, k }))
-      .filter(({ k }) => k % 10 === 9 || k === v.engine.cycles.length - 1)
-      .map(({ c, k }) => `<tr><td>${c}</td><td>${round(v.pred[k])}</td>` +
-        `<td>${round(v.lo[k])} to ${round(v.hi[k])}</td><td>${round(v.truth[k])}</td>` +
-        `<td>${round(v.forecast.guess[k])}</td></tr>`);
+      .filter(({ k }) => k >= first - 1 && (k % 10 === 9 || k === v.engine.cycles.length - 1))
+      .map(({ c, k }) => {
+        const far = v.forecast.beyond[k];
+        return `<tr><td>${c}</td><td>${far ? "too far to call" : round(v.pred[k])}</td>` +
+          `<td>${far ? `at least ${roundUp(v.lo[k])}` : `${roundUp(v.lo[k])} to ${roundDown(v.hi[k])}`}</td>` +
+          `<td>${round(v.truth[k])}</td>` +
+          `<td>${far ? `not before ${roundUp(v.forecast.lo[k])}` : round(v.forecast.guess[k])}</td></tr>`;
+      });
     $("table").innerHTML = `<table><thead><tr><th scope="col">Flight</th><th scope="col">Guess, flights left</th>` +
       `<th scope="col">Likely range</th><th scope="col">Actually left</th><th scope="col">Forecast failure flight</th>` +
       `</tr></thead><tbody>${rows.join("")}</tbody></table>` +
@@ -156,6 +178,7 @@ async function main() {
       b.tabIndex = b === button ? 0 : -1;
     }
     current = await viewFor(engine);
+    slider.min = String(Math.min(first, engine.readings.length));
     slider.max = String(engine.readings.length);
     slider.value = String(engine.readings.length);
     renderTable(current);
@@ -200,7 +223,7 @@ async function main() {
   }
   play.addEventListener("click", () => {
     if (timer) return stop();
-    if (Number(slider.value) >= Number(slider.max)) slider.value = "1";
+    if (Number(slider.value) >= Number(slider.max)) slider.value = slider.min;
     playText.textContent = "Pause";
     playIcon.setAttribute("d", PAUSE_PATH);
     timer = window.setInterval(() => {
@@ -218,8 +241,8 @@ async function main() {
     if (w !== lastWidth) { lastWidth = w; draw(); }
   }).observe($("chart"));
 
-  // Start on the engine that gets closest to failure.
-  const start = data.engines.reduce((a, b) => (b.subset === "FD001" && b.rul_at_end < a.rul_at_end ? b : a));
+  // Start on the typical engine (middle lifespan), not the best-looking one.
+  const start = data.engines.find((e) => e.id === data.opening) ?? data.engines[0];
   await select(start, buttons[data.engines.indexOf(start)]);
 }
 

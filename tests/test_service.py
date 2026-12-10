@@ -39,6 +39,7 @@ def test_predict_matches_offline_inference(client):
     body = client.post("/predict", json={"cycles": engine_cycles(unit)}).json()
     assert body["rul"] == pytest.approx(BUNDLE["reference"]["rul"][0], abs=0.006)  # rounding to 0.01
     assert body["low"] <= body["rul"] <= body["high"]
+    assert body["beyond_reach"] == (body["rul"] >= 100)
     assert body["cycles_used"] == 30 and body["padded"] is False
     assert body["range_target"] == pytest.approx(0.9)
 
@@ -113,3 +114,12 @@ def test_reading_too_large_for_float32_is_rejected_not_crashed(client):
     resp = client.post("/predict", json={"cycles": [plain_cycle(1e300)]})
     assert resp.status_code == 422
     assert "finite" in resp.json()["detail"]
+
+
+def test_service_imports_without_training_dependencies():
+    # The Docker image installs only the serving dependencies (no pandas, no torch).
+    import subprocess
+    import sys
+    code = ("import sys; sys.modules['pandas'] = None; sys.modules['torch'] = None; "
+            "import engine_rul.service")
+    subprocess.run([sys.executable, "-c", code], check=True)

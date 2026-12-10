@@ -32,6 +32,14 @@ def export_onnx(model: torch.nn.Module, path: Path, window: int, n_features: int
     program.save(str(path))
 
 
+TEST_KEYS = ("test_rmse", "test_nasa", "covered", "n_test", "last_flight", "every_flight", "ceiling")
+
+
+def bundle_scores(result: dict) -> dict:
+    """The test scores the bundle carries for the page and the service."""
+    return {k: result[k] for k in TEST_KEYS}
+
+
 def onnx_predict(path: Path, X: np.ndarray) -> np.ndarray:
     import onnxruntime as ort
 
@@ -69,7 +77,7 @@ def main() -> None:
         "train_units": [int(u) for u in parts["train_units"]],
         "window": WINDOW, "features": FEATURES,
         "scaler": scaler.to_dict(), "calibrator": cal.to_dict(),
-        "test": {k: result[k] for k in ("test_rmse", "test_nasa", "covered", "n_test")},
+        "test": bundle_scores(result),
         "reference": {"units": units[:N_REFERENCE].tolist(),
                       "rul": [round(float(v), 4) for v in onnx_pred[:N_REFERENCE]]},
         "max_onnx_vs_torch_gap": gap,

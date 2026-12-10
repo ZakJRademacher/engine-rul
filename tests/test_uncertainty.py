@@ -120,3 +120,15 @@ def test_infinite_edges_survive_strict_json():
     back = BinnedConformal.from_dict(json.loads(text))
     lo, hi = back.interval(np.array([30.0]))
     assert lo[0] == 0 and hi[0] == np.inf
+
+
+
+def test_held_counts_only_the_low_end_beyond_the_ceiling():
+    from engine_rul.uncertainty import held
+    # guess 30: full range 20-40, truth 45 is outside.
+    # guess 120 (beyond 100): only "at least 90" is claimed, so truth 300 counts as held.
+    out = held(np.array([20.0, 90.0]), np.array([40.0, 200.0]),
+               np.array([30.0, 120.0]), np.array([45.0, 300.0]))
+    assert out.tolist() == [False, True]
+    # and beyond the ceiling a truth under the low end is a miss
+    assert held(np.array([90.0]), np.array([200.0]), np.array([120.0]), np.array([80.0])).tolist() == [False]

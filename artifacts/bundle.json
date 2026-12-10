@@ -162,7 +162,24 @@
     "test_rmse": 15.2,
     "test_nasa": 409.9,
     "covered": 91,
-    "n_test": 100
+    "n_test": 100,
+    "last_flight": {
+      "held": 91,
+      "n": 100
+    },
+    "every_flight": {
+      "held": 9482,
+      "n": 10196,
+      "in_reach": {
+        "held": 2554,
+        "n": 3056
+      },
+      "beyond_reach": {
+        "held": 6928,
+        "n": 7140
+      }
+    },
+    "ceiling": 100
   },
   "reference": {
     "units": [
