@@ -1,6 +1,6 @@
 [project]
 name = "engine-rul"
-version = "1.0.0"
+version = "1.1.0"
 description = "Predict jet-engine remaining useful life from sensor data with PyTorch"
 requires-python = ">=3.12,<3.13"
 # Serving needs only these; the Docker image installs nothing else.
