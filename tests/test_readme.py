@@ -67,6 +67,9 @@ def expected() -> list[str]:
     out.append(f"| {test['last_flight']['held']} / {test['last_flight']['n']} |")
     out.append(f"RMSE is {test['test_rmse']:g}.")
     out.append(f"held {pct(every['in_reach']['held'], every['in_reach']['n'])} of the time")
+    spread = test["error_spread"]
+    out.append(f"spread about {round(spread['test'])} cycles")
+    out.append(f"against about {round(spread['calibration'])} on the 35 engines")
 
     # Drift table.
     for name, d in load("results/drift.json")["subsets"].items():

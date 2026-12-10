@@ -3,8 +3,8 @@
     "engine": "FD001-56",
     "upto": 5,
     "rul": 118.28,
-    "low": 88.88,
-    "high": 192.57,
+    "low": 93.23,
+    "high": 217.14,
     "out_of_range_share": 0.0,
     "warned": false
   },
@@ -12,8 +12,8 @@
     "engine": "FD001-56",
     "upto": 30,
     "rul": 115.15,
-    "low": 85.76,
-    "high": 189.45,
+    "low": 90.1,
+    "high": 214.01,
     "out_of_range_share": 0.0,
     "warned": false
   },
@@ -21,8 +21,8 @@
     "engine": "FD001-56",
     "upto": 136,
     "rul": 16.74,
-    "low": 8.61,
-    "high": 25.12,
+    "low": 8.82,
+    "high": 26.49,
     "out_of_range_share": 0.0,
     "warned": false
   },
@@ -30,8 +30,8 @@
     "engine": "FD002-1",
     "upto": 5,
     "rul": 2362.37,
-    "low": 2332.98,
-    "high": 2436.67,
+    "low": 2337.32,
+    "high": 2461.24,
     "out_of_range_share": 0.874,
     "warned": true
   },
@@ -39,8 +39,8 @@
     "engine": "FD002-1",
     "upto": 30,
     "rul": 662.74,
-    "low": 633.35,
-    "high": 737.04,
+    "low": 637.69,
+    "high": 761.6,
     "out_of_range_share": 0.933,
     "warned": true
   },
@@ -48,8 +48,8 @@
     "engine": "FD002-1",
     "upto": 258,
     "rul": 2815.98,
-    "low": 2786.59,
-    "high": 2890.28,
+    "low": 2790.94,
+    "high": 2914.85,
     "out_of_range_share": 0.743,
     "warned": true
   }

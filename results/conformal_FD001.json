@@ -22,14 +22,14 @@
         "n": 100
       },
       "every_flight": {
-        "held": 9482,
+        "held": 9375,
         "n": 10196,
         "in_reach": {
-          "held": 2554,
+          "held": 2557,
           "n": 3056
         },
         "beyond_reach": {
-          "held": 6928,
+          "held": 6818,
           "n": 7140
         }
       },
@@ -38,20 +38,20 @@
         {
           "band": "<50",
           "n_test": 32,
-          "covered": 27,
-          "mean_width": 16.5
+          "covered": 28,
+          "mean_width": 17.6
         },
         {
           "band": "50-100",
           "n_test": 22,
-          "covered": 20,
-          "mean_width": 64.4
+          "covered": 21,
+          "mean_width": 63.0
         },
         {
           "band": ">=100",
           "n_test": 46,
-          "covered": 44,
-          "mean_width": 103.7
+          "covered": 42,
+          "mean_width": 123.9
         }
       ],
       "epochs": 35
@@ -59,25 +59,25 @@
     "1": {
       "test_rmse": 14.7,
       "test_nasa": 370.5,
-      "covered": 90,
+      "covered": 91,
       "n_test": 100,
       "coverage_95ci": [
-        0.826,
-        0.945
+        0.838,
+        0.952
       ],
       "last_flight": {
-        "held": 90,
+        "held": 91,
         "n": 100
       },
       "every_flight": {
-        "held": 9359,
+        "held": 9424,
         "n": 10196,
         "in_reach": {
-          "held": 2607,
+          "held": 2646,
           "n": 3156
         },
         "beyond_reach": {
-          "held": 6752,
+          "held": 6778,
           "n": 7040
         }
       },
@@ -87,19 +87,19 @@
           "band": "<50",
           "n_test": 31,
           "covered": 27,
-          "mean_width": 20.5
+          "mean_width": 18.3
         },
         {
           "band": "50-100",
           "n_test": 29,
-          "covered": 26,
-          "mean_width": 59.9
+          "covered": 27,
+          "mean_width": 63.5
         },
         {
           "band": ">=100",
           "n_test": 40,
           "covered": 37,
-          "mean_width": 124.0
+          "mean_width": 125.0
         }
       ],
       "epochs": 57
@@ -118,14 +118,14 @@
         "n": 100
       },
       "every_flight": {
-        "held": 9604,
+        "held": 9491,
         "n": 10196,
         "in_reach": {
-          "held": 2806,
+          "held": 2794,
           "n": 3262
         },
         "beyond_reach": {
-          "held": 6798,
+          "held": 6697,
           "n": 6934
         }
       },
@@ -134,20 +134,20 @@
         {
           "band": "<50",
           "n_test": 34,
-          "covered": 29,
-          "mean_width": 22.7
+          "covered": 30,
+          "mean_width": 22.4
         },
         {
           "band": "50-100",
           "n_test": 26,
           "covered": 24,
-          "mean_width": 69.7
+          "mean_width": 67.5
         },
         {
           "band": ">=100",
           "n_test": 40,
-          "covered": 39,
-          "mean_width": 140.3
+          "covered": 38,
+          "mean_width": 145.0
         }
       ],
       "epochs": 39

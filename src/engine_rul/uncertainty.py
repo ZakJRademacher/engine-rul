@@ -125,11 +125,31 @@ def held(lo: np.ndarray, hi: np.ndarray, pred: np.ndarray, true: np.ndarray) -> 
     return np.where(beyond, true >= lo, (true >= lo) & (true <= hi))
 
 
-def evaluate(predict_fn, cal, scaler, test_df, true_rul) -> dict:
-    """Test scores at each engine's last logged flight AND at every flight from the 30th."""
+def in_reach_error_sd(pred: np.ndarray, truth: np.ndarray) -> float:
+    """Spread (standard deviation) of truth minus guess where the page shows a full range."""
+    pred, truth = np.asarray(pred, np.float64), np.asarray(truth, np.float64)
+    m = pred < CEILING
+    return round(float(np.std(truth[m] - pred[m])), 1)
+
+
+def every_test_window(scaler, test_df, true_rul):
+    """Every window of every test engine, with its true flights left.
+
+    Truth at every flight follows from NASA's answer at the last logged one.
+    """
     import pandas as pd   # training-only dependency: the serving image imports this module
 
-    from engine_rul.data import last_windows, make_windows
+    from engine_rul.data import make_windows
+
+    last_cycle = test_df.groupby("unit")["cycle"].transform("max")
+    truth = true_rul.loc[test_df["unit"]].to_numpy() + (last_cycle - test_df["cycle"]).to_numpy()
+    X, y, _ = make_windows(scaler.transform(test_df), pd.Series(truth, index=test_df.index))
+    return X, y.astype(np.float64)
+
+
+def evaluate(predict_fn, cal, scaler, test_df, true_rul) -> dict:
+    """Test scores at each engine's last logged flight AND at every flight from the 30th."""
+    from engine_rul.data import last_windows
     from engine_rul.metrics import nasa_score, rmse
 
     scaled = scaler.transform(test_df)
@@ -140,11 +160,7 @@ def evaluate(predict_fn, cal, scaler, test_df, true_rul) -> dict:
     strict = (y_last >= lo) & (y_last <= hi)
     shown = held(lo, hi, p_last, y_last)
 
-    # Truth at every flight follows from NASA's answer at the last one.
-    last_cycle = test_df.groupby("unit")["cycle"].transform("max")
-    truth_all = true_rul.loc[test_df["unit"]].to_numpy() + (last_cycle - test_df["cycle"]).to_numpy()
-    X_all, y_all, _ = make_windows(scaled, pd.Series(truth_all, index=test_df.index))
-    y_all = y_all.astype(np.float64)
+    X_all, y_all = every_test_window(scaler, test_df, true_rul)
     p_all = predict_fn(X_all)
     lo_a, hi_a = cal.interval(p_all)
     shown_a = held(lo_a, hi_a, p_all, y_all)
@@ -166,21 +182,27 @@ def evaluate(predict_fn, cal, scaler, test_df, true_rul) -> dict:
     }
 
 
-def calibrate(predict_fn, X_cal, y_cal, alpha: float = 0.1) -> BinnedConformal:
-    """Range offsets per band of guess, from the calibration engines."""
+def calibrate(predict_fn, X_cal, y_cal, units=None, alpha: float = 0.1) -> BinnedConformal:
+    """Range offsets per band of guess, from the calibration windows (`units` is unused)."""
     return BinnedConformal(alpha, BANDS).fit(predict_fn(X_cal), y_cal)
 
 
 def calibration_set(train_df, scaler, seed: int):
-    """Uncapped calibration windows for a seed's engine split: what maintenance cares about."""
+    """Uncapped windows (X, y, units) from every engine the model never trained on.
+
+    That is the seed's 15 calibration engines plus its 20 validation engines.
+    Validation engines only chose when to stop training, which makes their
+    errors very slightly optimistic; using them more than doubles the evidence
+    (windows overlap, so each engine is closer to one data point than to many).
+    Truth is uncapped: the real flights left, which is what maintenance cares about.
+    """
     from engine_rul.data import add_rul_labels, make_windows
 
     uncapped = add_rul_labels(train_df, cap=10**9)
-    _, _, cal_u = split_three_ways(train_df["unit"].to_numpy(), seed)
+    _, val_u, cal_u = split_three_ways(train_df["unit"].to_numpy(), seed)
     scaled = scaler.transform(train_df)
-    pick = scaled["unit"].isin(cal_u)
-    X_cal, y_cal, _ = make_windows(scaled[pick], uncapped[pick])
-    return X_cal, y_cal
+    pick = scaled["unit"].isin(np.concatenate([val_u, cal_u]))
+    return make_windows(scaled[pick], uncapped[pick])
 
 
 def run_seed(subset: str, seed: int, alpha: float = 0.1) -> tuple[dict, dict]:
@@ -202,7 +224,7 @@ def run_seed(subset: str, seed: int, alpha: float = 0.1) -> tuple[dict, dict]:
     model, history = fit(X_tr, y_tr, X_val, y_val, cfg)
 
     predict_fn = lambda X: predict(model, X)
-    cal = calibrate(predict_fn, *calibration_set(train_df, scaler, seed), alpha)
+    cal = calibrate(predict_fn, *calibration_set(train_df, scaler, seed), alpha=alpha)
     result = evaluate(predict_fn, cal, scaler, test_df, true_rul)
     result["epochs"] = len(history["val_rmse"])
     return result, {"model": model, "scaler": scaler, "calibrator": cal, "train_units": tr_u}

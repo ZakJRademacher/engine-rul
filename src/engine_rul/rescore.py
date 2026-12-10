@@ -15,7 +15,8 @@ import numpy as np
 
 from engine_rul.data import MinMaxScaler, load_subset
 from engine_rul.export import ARTIFACTS, bundle_scores, onnx_predict
-from engine_rul.uncertainty import BinnedConformal, evaluate
+from engine_rul.uncertainty import (BinnedConformal, calibration_set, evaluate, in_reach_error_sd,
+                                    every_test_window)
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -25,13 +26,19 @@ def main() -> None:
     bundle = json.loads(path.read_text(encoding="utf-8"))
     scaler = MinMaxScaler.from_dict(bundle["scaler"])
     cal = BinnedConformal.from_dict(bundle["calibrator"])
-    _, test_df, true_rul = load_subset(bundle["subset"], ROOT / "data" / "raw")
+    train_df, test_df, true_rul = load_subset(bundle["subset"], ROOT / "data" / "raw")
 
     model = ARTIFACTS / "model.onnx"
     predict_fn = lambda X: np.clip(onnx_predict(model, X).reshape(-1), 0, None).astype(np.float64)
     result = evaluate(predict_fn, cal, scaler, test_df, true_rul)
 
-    bundle["test"] = bundle_scores(result)
+    # Why the range holds less often on test engines than on the engines that sized it:
+    # compare how widely the model's errors spread on each, where a full range is shown.
+    X_cal, y_cal, _ = calibration_set(train_df, scaler, bundle["seed"])
+    test_X, test_y = every_test_window(scaler, test_df, true_rul)
+    bundle["test"] = bundle_scores(result) | {"error_spread": {
+        "calibration": in_reach_error_sd(predict_fn(X_cal), y_cal),
+        "test": in_reach_error_sd(predict_fn(test_X), test_y)}}
     path.write_text(json.dumps(bundle, indent=2), encoding="utf-8")
     e = result["every_flight"]
     print(f"last flight: {result['covered']}/{result['n_test']}"

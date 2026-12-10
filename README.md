@@ -1,6 +1,6 @@
 # Engine RUL
 
-![The demo on engine 86, a typical engine, at its last logged flight (110): failure is further off than the model can see, so it says only 'not before flight 196' (86 or more flights left), and it held: the engine failed at flight 199. A line shows its life so far against those two points. Below, the dashed 'not before' line over the engine's life, with a range around a guess where failure came within reach](docs/screenshot.jpg)
+![The demo on engine 86, a typical engine, at its last logged flight (110): failure is further off than the model can see, so it says only 'not before flight 200' (90 or more flights left), and this time it missed by one flight: the engine failed at flight 199. A line shows its life so far against those two points. Below, the dashed 'not before' line over the engine's life, with a range around a guess where failure came within reach](docs/screenshot.jpg)
 
 **Live demo:** https://zakjrademacher.github.io/engine-rul/ (the model runs in your browser)
 
@@ -54,21 +54,28 @@ the comparison above is reported rather than hidden.
 
 ### Ranges (90% target)
 
-Fifteen calibration engines, never used for training or early stopping, set the ranges,
-separately for three bands of predicted cycles left. They are calibrated against the true
-cycles left, not the capped training labels.
+The 35 engines the model never trained on (15 calibration engines and the 20 validation
+engines) set the ranges, separately for three bands of predicted cycles left. They are
+calibrated against the true cycles left, not the capped training labels. The validation
+engines also chose when to stop training, which makes their errors very slightly optimistic.
 
 | Predicted cycles left | Typical range width | Truth inside the range |
 |---|---|---|
-| under 50 | about 20 cycles | 83 / 97 (86%) |
-| 50 to 100 | about 65 cycles | 70 / 77 (91%) |
-| 100 or more | about 125 cycles, stretched upward | 120 / 126 (95%) |
-| **all** | | **273 / 300 (91%)** |
+| under 50 | about 20 cycles | 85 / 97 (88%) |
+| 50 to 100 | about 65 cycles | 72 / 77 (94%) |
+| 100 or more | about 130 cycles, stretched upward | 117 / 126 (93%) |
+| **all** | | **274 / 300 (91%)** |
 
-Near failure, the band that matters most, the ranges are slightly too narrow (86% against a
+Near failure, the band that matters most, the ranges are slightly too narrow (88% against a
 90% target). Windows from one calibration engine are correlated, so the guarantee is only
 approximate; the independent test engines are the honest check. Holding out calibration
 engines costs a little accuracy: this model's test RMSE is 14.85 on average instead of 14.56.
+
+Calibrating on 35 engines instead of the original 15 barely moved the test results (91% and
+273 / 300 before). The shortfall comes from the test engines themselves: in the cycles where
+the page shows a full range, the served model's errors spread about 24 cycles (standard
+deviation) on the test engines against about 14 on the 35 engines it never trained on. Ranges
+sized on one group of engines are too narrow for a harder group, however many engines size them.
 The calibration engines were training engines in the earlier tuning runs, so the training
 settings were chosen with them in view; the models calibrated here never trained on them.
 
@@ -78,8 +85,8 @@ the served model (seed 0) at every cycle from the 30th, on all 100 FD001 test en
 
 | What the page shows | When | Held the truth |
 |---|---|---|
-| A range around a guess | the guess is under 100 cycles | 2,554 / 3,056 (84%) |
-| "Not before cycle N" only | the guess is 100 or more | 6,928 / 7,140 (97%) |
+| A range around a guess | the guess is under 100 cycles | 2,557 / 3,056 (84%) |
+| "Not before cycle N" only | the guess is 100 or more | 6,818 / 7,140 (95%) |
 | At the last logged cycle | either | 91 / 100 |
 
 Training answers were capped at 125 cycles left, so the network never says much more than 125.

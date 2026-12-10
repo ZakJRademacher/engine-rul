@@ -132,3 +132,28 @@ def test_held_counts_only_the_low_end_beyond_the_ceiling():
     assert out.tolist() == [False, True]
     # and beyond the ceiling a truth under the low end is a miss
     assert held(np.array([90.0]), np.array([200.0]), np.array([120.0]), np.array([80.0])).tolist() == [False]
+
+def test_calibration_uses_validation_and_calibration_engines_only():
+    import pandas as pd
+
+    from engine_rul.data import FEATURES, MinMaxScaler
+    from engine_rul.uncertainty import calibration_set, split_three_ways
+    rng = np.random.default_rng(0)
+    rows = [{"unit": u, "cycle": c, **{f: rng.random() for f in FEATURES}}
+            for u in range(1, 101) for c in range(1, 161)]
+    train_df = pd.DataFrame(rows)
+    train, val, calib = split_three_ways(train_df["unit"].to_numpy(), seed=0)
+    scaler = MinMaxScaler().fit(train_df[train_df["unit"].isin(train)])
+    X, y, units = calibration_set(train_df, scaler, seed=0)
+    assert set(units) == set(val) | set(calib)          # 35 engines, none used for training
+    assert set(units).isdisjoint(train)
+    assert len(X) == 35 * (160 - 30 + 1)               # 131 windows of 30 from 160 cycles each
+    # first window ends at cycle 30 with 130 left: uncapped (training labels stop at 125)
+    assert y.max() == 130 and y.min() == 0
+
+
+def test_in_reach_error_spread_ignores_guesses_beyond_the_ceiling():
+    from engine_rul.uncertainty import in_reach_error_sd
+    # in reach: errors 12-10 = +2 and 16-20 = -4 -> mean -1, deviations 3 and 3 -> sd 3.0
+    # the guess of 150 is beyond the ceiling and must not count
+    assert in_reach_error_sd(np.array([10.0, 20.0, 150.0]), np.array([12.0, 16.0, 0.0])) == 3.0
