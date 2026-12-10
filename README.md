@@ -62,7 +62,7 @@ cycles left, not the capped training labels.
 |---|---|---|
 | under 50 | about 20 cycles | 83 / 97 (86%) |
 | 50 to 100 | about 65 cycles | 70 / 77 (91%) |
-| 100 or more | about 120 cycles, stretched upward | 120 / 126 (95%) |
+| 100 or more | about 125 cycles, stretched upward | 120 / 126 (95%) |
 | **all** | | **273 / 300 (91%)** |
 
 Near failure, the band that matters most, the ranges are slightly too narrow (86% against a
@@ -104,7 +104,7 @@ RMSE is 15.2.
 |---|---|---|---|---|
 | FD001 | nothing | 0 / 100 | 0.35 (false alarm) | 15.2 |
 | FD002 | six flight conditions | 259 / 259 | 4.66 | 2,963 |
-| FD003 | a second failure mode | 25 / 100 | 1.36 | 72 |
+| FD003 | a second failure mode | 25 / 100 | 1.35 | 72 |
 | FD004 | both | 248 / 248 | 5.13 | 3,112 |
 
 The per-request check (more than 10% of a window's readings outside the training range) does
