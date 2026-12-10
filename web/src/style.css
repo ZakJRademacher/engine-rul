@@ -20,8 +20,7 @@
   --on-status: #ffffff;
   --focus: #2563c9;
   --shadow: 0 6px 24px rgba(20, 33, 48, 0.12);
-  --guide-bg: #eef4fc;
-  --guide-rule: #cddcf1;
+  --flown: #8794a3;
 }
 @media (prefers-color-scheme: dark) {
   :root {
@@ -42,8 +41,7 @@
     --on-status: #0e151c;
     --focus: #8bbcf6;
     --shadow: 0 6px 24px rgba(0, 0, 0, 0.45);
-    --guide-bg: #142233;
-    --guide-rule: #24405f;
+    --flown: #66778a;
   }
 }
 
@@ -87,10 +85,20 @@ a { color: var(--pred); text-underline-offset: 0.18em; }
 .engines button[aria-checked="true"] .sub { color: inherit; opacity: 0.8; }
 
 /* The answer: three figures in one band, split by hairlines */
-.answer {
-  margin-top: 1.75rem; display: grid; grid-template-columns: 1.25fr 1fr 1fr;
-  background: var(--card); border: 1px solid var(--rule); border-radius: 14px;
-}
+.answer { margin-top: 1.75rem; background: var(--card); border: 1px solid var(--rule); border-radius: 14px; }
+.stats { display: grid; grid-template-columns: 1.25fr 1fr 1fr; border-bottom: 1px solid var(--rule); }
+
+/* The engine's life on one line */
+.life { padding: 0.75rem 1.6rem 0; }
+.life svg { display: block; overflow: visible; }
+.life-rail { fill: var(--grid); }
+.life-flown { fill: var(--flown); }
+.life-tick { stroke: var(--rule); stroke-width: 1; }
+.life-guess { stroke: var(--pred); stroke-width: 3; stroke-linecap: round; }
+.life-actual { stroke: var(--truth); stroke-width: 3; stroke-linecap: round; }
+.label-soft { fill: var(--ink-2); font-size: 13.5px; }
+.answer .player { margin: 0; padding: 0.75rem 1.6rem 1.25rem; }
+.table-note { margin-top: 0.6rem; color: var(--ink-2); font-size: 0.95rem; }
 .stat { padding: 1.4rem 1.6rem; }
 .stat + .stat { border-left: 1px solid var(--rule); }
 .stat-label { color: var(--ink-2); font-weight: 600; }
@@ -119,30 +127,6 @@ a { color: var(--pred); text-underline-offset: 0.18em; }
 .k-actual { height: 3px; border-radius: 2px; background: var(--truth); }
 .k-range { height: 0.8rem; border-radius: 3px; background: var(--pred-band); }
 
-/* The chart tour: a card above the chart that builds it up one layer at a time */
-.guide {
-  margin-top: 1.25rem; padding: 1.1rem 1.3rem 1rem; max-width: 46rem;
-  background: var(--guide-bg); border: 1px solid var(--guide-rule); border-radius: 14px;
-}
-.guide[hidden] { display: none; }
-.guide-count { font-size: 0.92rem; font-weight: 600; color: var(--ink-2); }
-.guide-text { margin-top: 0.35rem; font-size: 1.1rem; line-height: 1.55; min-height: 5.2em; }
-.guide-nav { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; margin-top: 0.9rem; }
-.guide-btn {
-  font: inherit; font-weight: 700; cursor: pointer; padding: 0.5rem 1.1rem; border-radius: 999px;
-  color: var(--ink); background: var(--card); border: 1px solid var(--rule);
-}
-.guide-btn.primary { color: #fff; background: var(--button); border-color: var(--button); }
-.guide-btn:disabled { opacity: 0.45; cursor: default; }
-.guide-link {
-  font: inherit; cursor: pointer; background: none; border: none; padding: 0.4rem 0.3rem;
-  color: var(--pred); text-decoration: underline; text-underline-offset: 0.18em;
-}
-.guide-nav .guide-link { margin-left: auto; }
-.reopen { margin-top: 1rem; font-weight: 600; }
-.reopen[hidden] { display: none; }
-.chart .dim { opacity: 0.22; }
-
 .player { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem 1.25rem; margin-top: 1.25rem; }
 .play {
   font: inherit; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; gap: 0.55rem;
@@ -162,6 +146,7 @@ a { color: var(--pred); text-underline-offset: 0.18em; }
 .tick { fill: var(--ink-3); font-size: 13px; font-variant-numeric: tabular-nums; }
 .axis-title { fill: var(--ink-2); font-size: 13px; font-weight: 600; }
 .note { fill: var(--ink-3); font-size: 13px; paint-order: stroke; stroke: var(--surface); stroke-width: 4px; stroke-linejoin: round; }
+.note.strong { fill: var(--ink); font-weight: 600; font-size: 13.5px; }
 .cap-line { stroke: var(--ink-3); stroke-width: 1; stroke-dasharray: 2 4; }
 .band { fill: var(--pred-band); }
 .pred-line, .truth-line, .truth-ghost { fill: none; stroke-width: 2.25; stroke-linejoin: round; stroke-linecap: round; }
@@ -215,7 +200,9 @@ a { color: var(--pred); text-underline-offset: 0.18em; }
 
 @media (max-width: 48rem) {
   .page { padding: 2.25rem 1.1rem 2.5rem; }
-  .answer { grid-template-columns: 1fr 1fr; }
+  .stats { grid-template-columns: 1fr 1fr; }
+  .life { padding: 0.5rem 1rem 0; }
+  .answer .player { padding: 0.75rem 1rem 1rem; }
   .stat.hero { grid-column: 1 / -1; border-bottom: 1px solid var(--rule); }
   .stat.hero + .stat { border-left: none; }
   .stat { padding: 1.1rem 1.2rem; }
@@ -223,7 +210,7 @@ a { color: var(--pred); text-underline-offset: 0.18em; }
   .play { flex: 1; }
 }
 @media (max-width: 30rem) {
-  .answer { grid-template-columns: 1fr; }
+  .stats { grid-template-columns: 1fr; }
   .stat + .stat { border-left: none; border-top: 1px solid var(--rule); }
   .stat.hero { border-bottom: none; }
 }

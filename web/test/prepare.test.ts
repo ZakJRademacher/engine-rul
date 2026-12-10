@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { inRange, interval, outOfRangeShare, scaleRows, trueRulAt, windowRows } from "../src/prepare";
+import { readFileSync } from "node:fs";
+import { failsAt, inRange, interval, outOfRangeShare, scaleRows, toFailureFlight, trueRulAt, windowRows } from "../src/prepare";
 import type { Bundle, Engine } from "../src/prepare";
 
 const readings = [[1], [2], [3], [4], [5]];
@@ -57,6 +58,26 @@ it("says whether the range held the truth, counting both ends as inside", () => 
   expect(inRange(10, 26, 27)).toBe(false);
   expect(inRange(10, 26, 9)).toBe(false);
   expect(inRange(0, Infinity, 500)).toBe(true);
+});
+
+describe("failure flight", () => {
+  it("adds the flights left to the current flight", () => {
+    expect(toFailureFlight(303, 18)).toBe(321);
+    expect(toFailureFlight(1, 0)).toBe(1);
+  });
+  it("is the last logged flight plus NASA's answer", () => {
+    const engine = { cycles: [1, 2, 3, 4, 5], readings, rul_at_end: 20 } as unknown as Engine;
+    expect(failsAt(engine)).toBe(25);
+  });
+  it("stays the same at every flight of every demo engine, so the real failure is one fixed point", () => {
+    const { engines } = JSON.parse(
+      readFileSync(new URL("../public/demo/engines.json", import.meta.url), "utf8")) as { engines: Engine[] };
+    expect(failsAt(engines.find((e) => e.id === "FD001-49")!)).toBe(324);
+    for (const engine of engines) {
+      engine.cycles.forEach((flight, k) =>
+        expect(toFailureFlight(flight, trueRulAt(engine, k + 1))).toBe(failsAt(engine)));
+    }
+  });
 });
 
 it("works out the true cycles left from the answer at the end", () => {

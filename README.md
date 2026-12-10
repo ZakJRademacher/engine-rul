@@ -1,6 +1,6 @@
 # Engine RUL
 
-![The demo on engine 49 at its last logged flight: the model expects 18 more flights, likely 10 to 26, and it actually had 21 left. Below, a chart of the guess, its likely range and the real answer over the engine's whole life](docs/screenshot.jpg)
+![The demo on engine 49 at its last logged flight: the model expects 18 more flights, likely 10 to 26, and it actually had 21 left. A line shows the engine's life: flown to flight 303, expected to fail around flight 321, really failed at flight 324. Below, the forecast failure flight over the engine's life closes in on the real one](docs/screenshot.jpg)
 
 **Live demo:** https://zakjrademacher.github.io/engine-rul/ (the model runs in your browser)
 

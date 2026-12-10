@@ -78,6 +78,16 @@ export function interval(pred: number, cal: Bundle["calibrator"]): [number, numb
   return [Math.max(0, pred + low), pred + high];
 }
 
+/** "After flight f, `left` flights to go" as the flight it fails on: f + left. */
+export function toFailureFlight(flight: number, left: number): number {
+  return flight + left;
+}
+
+/** The flight on which the engine actually fails: its last logged flight plus NASA's answer. */
+export function failsAt(engine: Engine): number {
+  return engine.cycles[engine.cycles.length - 1] + engine.rul_at_end;
+}
+
 /** Whether the range [lo, hi] holds the true answer (ends included). */
 export function inRange(lo: number, hi: number, truth: number): boolean {
   return lo <= truth && truth <= hi;

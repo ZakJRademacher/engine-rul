@@ -22,43 +22,26 @@
         <div class="engines" id="engines" role="radiogroup" aria-labelledby="pick-title"></div>
       </section>
 
-      <section class="answer" aria-label="The model's guess" aria-live="polite">
-        <div class="stat hero">
-          <p class="stat-label" id="lead">Loading the model…</p>
-          <p class="hero-value"><span id="pred">–</span><span class="unit" id="unit">more flights</span></p>
-        </div>
-        <div class="stat">
-          <p class="stat-label">Likely range</p>
-          <p class="stat-value" id="likely">–</p>
-          <p class="stat-note">Aims to hold the truth 9 times in 10</p>
-        </div>
-        <div class="stat">
-          <p class="stat-label">What really happened</p>
-          <p class="stat-value" id="actual">–</p>
-          <p class="stat-note verdict" id="verdict"></p>
-        </div>
-      </section>
-      <p class="status" id="status"></p>
-
-      <figure class="hero-chart">
-        <figcaption class="chart-head">
-          <h2 id="chart-title">The guess over the engine's life</h2>
-          <ul class="legend">
-            <li><span class="key k-guess" aria-hidden="true"></span>Model's guess</li>
-            <li><span class="key k-range" aria-hidden="true"></span>Likely range</li>
-            <li><span class="key k-actual" aria-hidden="true"></span>Flights actually left</li>
-          </ul>
-        </figcaption>
-        <div class="guide" id="guide" role="region" aria-label="How to read this chart">
-          <p class="guide-count" id="guide-count"></p>
-          <p class="guide-text" id="guide-text" aria-live="polite"></p>
-          <div class="guide-nav">
-            <button type="button" class="guide-btn" id="guide-back">Back</button>
-            <button type="button" class="guide-btn primary" id="guide-next">Next</button>
-            <button type="button" class="guide-link" id="guide-skip">Skip the tour</button>
+      <section class="answer" aria-label="The model's guess">
+        <div class="stats" aria-live="polite">
+          <div class="stat hero">
+            <p class="stat-label" id="lead">Loading the model…</p>
+            <p class="hero-value"><span id="pred">–</span><span class="unit" id="unit">more flights</span></p>
+            <p class="stat-note" id="pred-note"></p>
+          </div>
+          <div class="stat">
+            <p class="stat-label">Likely range</p>
+            <p class="stat-value" id="likely">–</p>
+            <p class="stat-note">Aims to hold the truth 9 times in 10</p>
+          </div>
+          <div class="stat">
+            <p class="stat-label">What really happened</p>
+            <p class="stat-value" id="actual">–</p>
+            <p class="stat-note" id="actual-note"></p>
+            <p class="stat-note verdict" id="verdict"></p>
           </div>
         </div>
-        <button type="button" class="guide-link reopen" id="guide-open" hidden>How to read this chart</button>
+        <div class="life" id="life"></div>
         <div class="player">
           <button type="button" id="play" class="play">
             <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path id="play-icon" d="M2 1 L13 7 L2 13 Z" fill="currentColor"/></svg>
@@ -70,10 +53,21 @@
           </label>
           <output id="cycle-text" for="cycle">Flight 1</output>
         </div>
+      </section>
+      <p class="status" id="status"></p>
+
+      <figure class="hero-chart">
+        <figcaption class="chart-head">
+          <h2 id="chart-title">How the forecast changed as the engine flew</h2>
+          <ul class="legend">
+            <li><span class="key k-guess" aria-hidden="true"></span>Model's forecast</li>
+            <li><span class="key k-range" aria-hidden="true"></span>Likely range</li>
+            <li><span class="key k-actual" aria-hidden="true"></span>Actual failure</li>
+          </ul>
+        </figcaption>
         <div class="chart" id="chart"></div>
         <p class="caption" id="held"></p>
       </figure>
-
       <section class="sensors" aria-labelledby="sensors-title">
         <h2 id="sensors-title">What the model reads</h2>
         <p class="section-dek">
