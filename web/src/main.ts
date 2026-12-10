@@ -1,5 +1,8 @@
+import "@fontsource/atkinson-hyperlegible-next/latin-400.css";
+import "@fontsource/atkinson-hyperlegible-next/latin-600.css";
+import "@fontsource/atkinson-hyperlegible-next/latin-700.css";
 import "./style.css";
-import { renderGauge, renderSpark, renderTimeline } from "./chart";
+import { renderSpark, renderTimeline } from "./chart";
 import type { Series } from "./chart";
 import { createSession, predictBatch } from "./infer";
 import { allWindows, inRange, interval, RANGE_LIMIT, trueRulAt } from "./prepare";
@@ -7,21 +10,23 @@ import type { Bundle, Engine } from "./prepare";
 
 const REPO_URL = "https://github.com/ZakJRademacher/engine-rul";
 
-// Plain names first, NASA's description second.
-const SHOWN_SENSORS: [string, string, string][] = [
-  ["sensor_4", "Turbine exhaust temperature", "Low-pressure turbine outlet, °R"],
-  ["sensor_11", "Compressor pressure", "High-pressure compressor outlet, static, psia"],
-  ["sensor_9", "Core shaft speed", "Physical core speed, rpm"],
-  ["sensor_12", "Fuel burned per unit of pressure", "Fuel flow to compressor pressure ratio"],
+// Plain name, NASA's description, unit, decimals for the current reading.
+const SHOWN_SENSORS: [string, string, string, string, number][] = [
+  ["sensor_4", "Turbine exhaust temperature", "Low-pressure turbine outlet", "°R", 1],
+  ["sensor_11", "Compressor pressure", "High-pressure compressor outlet, static", "psia", 2],
+  ["sensor_9", "Core shaft speed", "Physical core speed", "rpm", 0],
+  ["sensor_12", "Fuel burned per unit of pressure", "Fuel flow to compressor pressure ratio", "pps/psi", 2],
 ];
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const round = (v: number) => (v >= 1000 ? Math.round(v).toLocaleString("en") : String(Math.round(v)));
 const flights = (v: number) => (Math.round(v) === 1 ? "flight" : "flights");
+const reading = (v: number, d: number) =>
+  v.toLocaleString("en", { minimumFractionDigits: d, maximumFractionDigits: d });
 
-const ICON_OK = `<svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><circle cx="9" cy="9" r="8" fill="currentColor"/><path d="M5 9.5 L8 12 L13 6" stroke="var(--panel)" stroke-width="2" fill="none"/></svg>`;
-const ICON_MISS = `<svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><circle cx="9" cy="9" r="8" fill="currentColor"/><path d="M6 6 L12 12 M12 6 L6 12" stroke="var(--panel)" stroke-width="2"/></svg>`;
-const ICON_WARN = `<svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M9 1 L17 16 H1 Z" fill="currentColor"/><rect x="8.1" y="6" width="1.8" height="5" fill="var(--panel)"/><rect x="8.1" y="12.4" width="1.8" height="1.8" fill="var(--panel)"/></svg>`;
+const ICON_OK = `<svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><circle cx="9" cy="9" r="8" fill="currentColor"/><path d="M5 9.5 L8 12 L13 6" stroke="var(--on-status)" stroke-width="2" fill="none"/></svg>`;
+const ICON_MISS = `<svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><circle cx="9" cy="9" r="8" fill="currentColor"/><path d="M6 6 L12 12 M12 6 L6 12" stroke="var(--on-status)" stroke-width="2"/></svg>`;
+const ICON_WARN = `<svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M9 1 L17 16 H1 Z" fill="currentColor"/><rect x="8.1" y="6" width="1.8" height="5" fill="var(--on-status)"/><rect x="8.1" y="12.4" width="1.8" height="1.8" fill="var(--on-status)"/></svg>`;
 const PLAY_PATH = "M2 1 L13 7 L2 13 Z";
 const PAUSE_PATH = "M2 1 H5.5 V13 H2 Z M8.5 1 H12 V13 H8.5 Z";
 
@@ -57,6 +62,21 @@ async function main() {
     return v;
   };
 
+  // Sensor boxes are built once per engine; only their plots redraw.
+  const grid = $("sensors");
+  const plots: HTMLElement[] = [];
+  const nows: HTMLElement[] = [];
+  for (const [, label, detail] of SHOWN_SENSORS) {
+    const box = document.createElement("div");
+    box.className = "sensor";
+    box.innerHTML = `<div class="sensor-head"><h3></h3><p class="now"></p></div><p class="detail"></p><div class="spark-host"></div>`;
+    box.querySelector("h3")!.textContent = label;
+    box.querySelector(".detail")!.textContent = detail;
+    grid.appendChild(box);
+    plots.push(box.querySelector(".spark-host")!);
+    nows.push(box.querySelector(".now")!);
+  }
+
   const slider = $("cycle") as HTMLInputElement;
   let current: View | null = null;
 
@@ -71,20 +91,22 @@ async function main() {
     $("cycle-text").textContent = `Flight ${flight} of ${last}`;
     $("lead").textContent = `After flight ${flight}, the model expects`;
     $("pred").textContent = round(pred);
-    document.querySelector(".number .unit")!.textContent = `more ${flights(pred)}`;
-    $("likely").textContent = Number.isFinite(hi)
-      ? `Likely between ${round(lo)} and ${round(hi)}.`
-      : `Likely at least ${round(lo)}.`;
+    $("unit").textContent = `more ${flights(pred)}`;
+    $("likely").textContent = Number.isFinite(hi) ? `${round(lo)} to ${round(hi)}` : `at least ${round(lo)}`;
+    $("actual").textContent = `${round(truth)} ${flights(truth)} left`;
     const ok = inRange(lo, hi, truth);
     const verdict = $("verdict");
-    verdict.className = `verdict ${ok ? "ok" : "miss"}`;
-    verdict.innerHTML = `${ok ? ICON_OK : ICON_MISS}<span>It actually had <strong>${round(truth)}</strong> left: ` +
-      `${ok ? "inside" : "outside"} the likely range.</span>`;
+    verdict.className = `stat-note verdict ${ok ? "ok" : "miss"}`;
+    verdict.innerHTML = `${ok ? ICON_OK : ICON_MISS}<span>${ok ? "Inside" : "Outside"} the likely range</span>`;
 
     let held = 0;
     for (let i = 0; i <= k; i++) if (inRange(series.lo[i], series.hi[i], series.truth[i])) held++;
-    $("held").textContent =
-      `For this engine so far, the range held the actual answer at ${held} of ${t} flights.`;
+    $("held").textContent = `So far the likely range held the real answer at ${held} of ${t} flights. ` +
+      (engine.subset === "FD001"
+        ? "In training, every answer above 125 was counted as 125, so early in a long life the model " +
+          "guesses too low; watch it close in as failure nears."
+        : "This engine flew in conditions the model never saw, so its guesses are wildly off. " +
+          "The warning above is how the page tells you not to trust them.");
 
     const status = $("status");
     const warned = shares[k] > RANGE_LIMIT;
@@ -93,24 +115,12 @@ async function main() {
       ? `${ICON_WARN}<span>${Math.round(shares[k] * 100)}% of these readings are unlike anything the model trained on. Don't trust this guess.</span>`
       : `${ICON_OK}<span>These readings look like the engines the model learned from.</span>`;
 
-    renderGauge($("gauge") as unknown as SVGSVGElement, pred, lo, hi, truth);
     renderTimeline($("chart"), series, t, engine.cycles);
-    const grid = $("sensors");
-    grid.replaceChildren();
-    for (const [name, label, detail] of SHOWN_SENSORS) {
+    SHOWN_SENSORS.forEach(([name, , , unit, d], s) => {
       const j = bundle.features.indexOf(name);
-      const box = document.createElement("div");
-      box.className = "sensor";
-      const h = document.createElement("h3");
-      h.textContent = label;
-      const sub = document.createElement("p");
-      sub.className = "detail";
-      sub.textContent = detail;
-      const plot = document.createElement("div");
-      box.append(h, sub, plot);
-      grid.appendChild(box);
-      renderSpark(plot, engine.readings.map((r) => r[j]), t, bundle.window);
-    }
+      nows[s].textContent = `${reading(engine.readings[k][j], d)} ${unit}`;
+      renderSpark(plots[s], engine.readings.map((r) => r[j]), t, bundle.window);
+    });
   };
 
   const renderTable = (view: View) => {
@@ -118,9 +128,9 @@ async function main() {
       .map((c, k) => ({ c, k }))
       .filter(({ k }) => k % 10 === 9 || k === view.engine.cycles.length - 1)
       .map(({ c, k }) => `<tr><td>${c}</td><td>${round(view.series.pred[k])}</td>` +
-        `<td>${round(view.series.lo[k])}–${round(view.series.hi[k])}</td><td>${round(view.series.truth[k])}</td></tr>`);
-    $("table").innerHTML = `<table><thead><tr><th>Flight</th><th>Best guess</th><th>Likely range</th>` +
-      `<th>Actual left</th></tr></thead><tbody>${rows.join("")}</tbody></table>`;
+        `<td>${round(view.series.lo[k])} to ${round(view.series.hi[k])}</td><td>${round(view.series.truth[k])}</td></tr>`);
+    $("table").innerHTML = `<table><thead><tr><th scope="col">Flight</th><th scope="col">Guess</th>` +
+      `<th scope="col">Likely range</th><th scope="col">Actually left</th></tr></thead><tbody>${rows.join("")}</tbody></table>`;
   };
 
   const select = async (engine: Engine, button: HTMLButtonElement) => {
@@ -130,6 +140,7 @@ async function main() {
       b.tabIndex = b === button ? 0 : -1;
     }
     current = await viewFor(engine);
+    $("chart-title").textContent = `The guess over engine ${engine.unit}'s life`;
     slider.max = String(engine.readings.length);
     slider.value = String(engine.readings.length);
     renderTable(current);
@@ -184,6 +195,13 @@ async function main() {
       draw();
     }, 40);
   });
+
+  // Charts are drawn at their real width, so redraw when the width changes.
+  let lastWidth = 0;
+  new ResizeObserver(([entry]) => {
+    const w = Math.round(entry.contentRect.width);
+    if (w !== lastWidth) { lastWidth = w; draw(); }
+  }).observe($("chart"));
 
   // Start on the engine that gets closest to failure.
   const start = data.engines.reduce((a, b) => (b.subset === "FD001" && b.rul_at_end < a.rul_at_end ? b : a));

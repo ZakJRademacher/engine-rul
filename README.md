@@ -1,6 +1,6 @@
 # Engine RUL
 
-![The demo on a test engine near the end of its life: the model expects 18 more flights, likely 10 to 26; it actually had 21 left](docs/screenshot.jpg)
+![The demo on engine 49 at its last logged flight: the model expects 18 more flights, likely 10 to 26, and it actually had 21 left. Below, a chart of the guess, its likely range and the real answer over the engine's whole life](docs/screenshot.jpg)
 
 **Live demo:** https://zakjrademacher.github.io/engine-rul/ (the model runs in your browser)
 

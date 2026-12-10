@@ -9,39 +9,48 @@
   <body>
     <main class="page">
       <header class="intro">
-        <h1>How many flights does this engine have left?</h1>
-        <p>
-          A neural network reads a jet engine's sensor log and guesses how many more flights it will
-          make before it fails, with a likely range around the guess. These are real test engines
-          from NASA, so we know the true answer and can check it. Everything runs in your browser.
+        <h1>How many flights does this engine have&nbsp;left?</h1>
+        <p class="dek">
+          A neural network reads a jet engine's sensor log and guesses how many more flights it
+          will make before it fails. These are NASA test engines, so the real answer is known and
+          every guess can be checked.
         </p>
       </header>
 
       <section class="pick" aria-labelledby="pick-title">
-        <h2 id="pick-title">Pick an engine</h2>
+        <h2 id="pick-title" class="pick-title">Pick an engine</h2>
         <div class="engines" id="engines" role="radiogroup" aria-labelledby="pick-title"></div>
       </section>
 
-      <section class="readout" aria-label="The model's guess">
-        <div class="answer" aria-live="polite">
-          <p class="lead" id="lead">Loading the model…</p>
-          <p class="number"><span id="pred">–</span> <span class="unit">more flights</span></p>
-          <p class="likely" id="likely"></p>
-          <p class="verdict" id="verdict"></p>
+      <section class="answer" aria-label="The model's guess" aria-live="polite">
+        <div class="stat hero">
+          <p class="stat-label" id="lead">Loading the model…</p>
+          <p class="hero-value"><span id="pred">–</span><span class="unit" id="unit">more flights</span></p>
         </div>
-        <div class="gauge-wrap">
-          <svg class="gauge" id="gauge" viewBox="0 0 520 110" role="img" aria-labelledby="gauge-title">
-            <title id="gauge-title">The guess, its likely range and the actual flights left</title>
-          </svg>
-          <ul class="key" aria-hidden="true">
-            <li><span class="k-range"></span>Likely range</li>
-            <li><span class="k-guess"></span>Best guess</li>
-            <li><span class="k-actual"></span>Actual</li>
+        <div class="stat">
+          <p class="stat-label">Likely range</p>
+          <p class="stat-value" id="likely">–</p>
+          <p class="stat-note">Aims to hold the truth 9 times in 10</p>
+        </div>
+        <div class="stat">
+          <p class="stat-label">What really happened</p>
+          <p class="stat-value" id="actual">–</p>
+          <p class="stat-note verdict" id="verdict"></p>
+        </div>
+      </section>
+      <p class="status" id="status"></p>
+
+      <figure class="hero-chart">
+        <figcaption class="chart-head">
+          <h2 id="chart-title">The guess over the engine's life</h2>
+          <ul class="legend">
+            <li><span class="key k-guess" aria-hidden="true"></span>Model's guess</li>
+            <li><span class="key k-range" aria-hidden="true"></span>Likely range</li>
+            <li><span class="key k-actual" aria-hidden="true"></span>Flights actually left</li>
           </ul>
-          <p class="status" id="status"></p>
-        </div>
-        <div class="scrub">
-          <button type="button" id="play" class="play" aria-describedby="scrub-hint">
+        </figcaption>
+        <div class="player">
+          <button type="button" id="play" class="play">
             <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path id="play-icon" d="M2 1 L13 7 L2 13 Z" fill="currentColor"/></svg>
             <span id="play-text">Play its life</span>
           </button>
@@ -50,37 +59,22 @@
             <input type="range" id="cycle" min="1" max="1" value="1" />
           </label>
           <output id="cycle-text" for="cycle">Flight 1</output>
-          <p class="hint" id="scrub-hint">Or drag the slider to any flight.</p>
-        </div>
-      </section>
-
-      <section class="timeline" aria-labelledby="timeline-title">
-        <div class="chart-head">
-          <h2 id="timeline-title">The guess over the engine's life</h2>
-          <ul class="legend">
-            <li><span class="swatch pred"></span>Guess, with likely range</li>
-            <li><span class="swatch truth"></span>Actual flights left</li>
-          </ul>
         </div>
         <div class="chart" id="chart"></div>
-        <p class="note">
-          In training, every answer above 125 flights was counted as 125, so early in a long life
-          the model guesses too low and the range misses. Watch it close in on the actual line as failure gets near.
-        </p>
-        <p class="note" id="held"></p>
-      </section>
+        <p class="caption" id="held"></p>
+      </figure>
 
       <section class="sensors" aria-labelledby="sensors-title">
         <h2 id="sensors-title">What the model reads</h2>
-        <p class="note">
+        <p class="section-dek">
           Four of the 14 sensors it uses. Temperatures, pressures and speeds creep as parts wear.
-          The shaded strip is the last 30 flights, the only part the model looks at for each guess.
+          The shaded strip is the last 30 flights, the only stretch the model looks at for each guess.
         </p>
         <div class="sensor-grid" id="sensors"></div>
       </section>
 
       <details class="numbers">
-        <summary>Show the numbers as a table</summary>
+        <summary>Show every tenth flight as a table</summary>
         <div id="table"></div>
       </details>
 
@@ -107,8 +101,8 @@
             <h3>How good it is</h3>
             <p id="scores"></p>
             <p>
-              The range aims to hold the truth 9 times in 10, measured once per test engine, at its
-              last recorded flight. It is not a promise for every flight shown here.
+              The 9-in-10 target was measured once per test engine, at its last recorded flight. It
+              is not a promise for every flight shown here.
             </p>
             <p>
               A plainer model, gradient-boosted trees, beats this network on NASA's test engines
@@ -117,10 +111,15 @@
             </p>
           </div>
         </div>
-        <p class="links">
-          <a id="repo-link" href="https://github.com/">Read the code, results and write-up</a>
-        </p>
       </section>
+
+      <footer class="source">
+        <p>
+          Data: NASA C-MAPSS turbofan simulation, subset FD001. Model: 1D convolutional network
+          (PyTorch, exported to ONNX), running in your browser.
+          <a id="repo-link" href="https://github.com/">Code, results and write-up</a>
+        </p>
+      </footer>
     </main>
     <script type="module" src="/src/main.ts"></script>
   </body>
